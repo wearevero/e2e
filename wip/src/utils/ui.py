@@ -1,20 +1,23 @@
-"""Terminal layout for the WIP scrapers.
+"""Terminal layout for the WIP scrapers · "night race" theme.
 
 Every line the scrapers print goes through here so the look stays
-consistent across filling.py, loss.py and komponen.py:
+consistent across filling.py, loss.py and komponen.py. The theme borrows
+from a race under floodlights: neon red on dark asphalt, start lights as
+the spinner, red/white kerbs, and timing-screen sector colours
+(purple = best so far, green = ok, yellow = warning, red = fail):
 
-    ── sesi ───────────────────────────────
+    ▍ T1  SESI  ━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
       laporan    Loss
       tanggal    2026-11-16
 
-    ┌ LOSS                          15 bagian
-    │
-    │   ✓   1/15   CUTTING 2        12 baris
-    │   ·   2/15   TAMBAH PART      kosong
-    │   ‼   3/15   RE-CASTING       halaman error
-    │
-    └ ■ selesai   14/15 bagian   245 baris   1m02s
+    ┏━ LOSS ━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15 bagian
+    ┃
+    ┃  ▰▰▰  LAP  1/15  CUTTING 2          12 baris
+    ┃  ▱▱▱  LAP  2/15  TAMBAH PART        kosong
+    ┃  ▰▰▰  LAP  3/15  RE-CASTING         ⚑ halaman error
+    ┃
+    ┗━ ▚▚▚ selesai   14/15 bagian   245 baris   1m02s
 """
 
 import os
@@ -26,9 +29,9 @@ from datetime import datetime
 from rich.console import Console
 from rich.live import Live
 from rich.markup import escape
-from rich.spinner import Spinner
 from rich.table import Table
 from rich.text import Text
+from rich.theme import Theme
 
 
 def _force_utf8(stream):
@@ -53,7 +56,36 @@ _force_utf8(sys.stdout)
 _force_utf8(sys.stderr)
 
 
-console = Console()
+# ============================================================
+# NIGHT RACE PALETTE
+# ============================================================
+#
+# The scrapers write plain colour names in their markup ([cyan], [dim],
+# [bold white] ...). The theme remaps exactly those names, so every
+# script picks up the palette without changing its own markup.
+
+NEON_RED = "#FF2E3B"      # taillights / team colour
+DEEP_RED = "#7A0E1C"      # logo shadow
+TRACK_EDGE = "#4A1A24"    # gutter and rules along the track
+FLOODLIGHT = "#F4F6FB"    # bright white under the lights
+ASPHALT = "#5E6A86"       # muted blue-grey text
+LED_BLUE = "#3DD9FF"      # trackside LED boards
+SECTOR_PURPLE = "#B65CFF"
+SECTOR_GREEN = "#2BF58A"
+FLAG_YELLOW = "#FFD23F"
+
+THEME = Theme({
+    "red": NEON_RED,
+    "green": SECTOR_GREEN,
+    "yellow": FLAG_YELLOW,
+    "cyan": LED_BLUE,
+    "purple": SECTOR_PURPLE,
+    "dim": ASPHALT,
+    "bold white": f"bold {FLOODLIGHT}",
+    "track": TRACK_EDGE,
+})
+
+console = Console(theme=THEME)
 
 
 AUTHOR = "yuxxeun"
@@ -63,7 +95,7 @@ TAGLINE = "Routine scraper · Selenium / Chrome → Excel"
 # same on wide terminals.
 LAYOUT_WIDTH = 64
 
-GUTTER = "[dim]│[/dim]"
+GUTTER = "[track]┃[/track]"
 
 
 def _width():
@@ -129,9 +161,38 @@ _LETTERS = {
     ],
 }
 
+# Speed streaks drawn to the left of the logo, one per row.
+_STREAKS = ["    ━━", "  ━━━━", "━━━━━━", "━━━━━━", "  ━━━━", "    ━━"]
+
+# Logo rows fade from bright neon at the top to deep red at the bottom,
+# like a light trail at night.
+_LOGO_SHADES = ["#FF5A66", "#FF2E3B", "#F01F2E", "#D91526", "#BF0F21", "#A00B1C"]
+
+
+def kerb(width=None):
+    """▀▀▀▀ red/white kerb stripe."""
+
+    width = width or _width()
+    text = Text("  ")
+
+    for index in range(max(4, width - 2) // 3):
+        text.append("▀▀▀", style=NEON_RED if index % 2 == 0 else FLOODLIGHT)
+
+    console.print(text, no_wrap=True, overflow="crop")
+
+
+def start_lights(label="LIGHTS OUT"):
+    """  ● ● ● ● ●  LIGHTS OUT"""
+
+    text = Text("  ")
+    for _ in range(5):
+        text.append("● ", style=f"bold {NEON_RED}")
+    text.append(f" {label}", style=f"bold {FLOODLIGHT}")
+    console.print(text, no_wrap=True, overflow="crop")
+
 
 def banner(report, word="WIP"):
-    """Print the big WIP logo, author and the report being run."""
+    """Print the WIP logo under the lights, author and the report."""
 
     rows = [
         "".join(_LETTERS[ch][row] for ch in word)
@@ -139,26 +200,35 @@ def banner(report, word="WIP"):
     ]
 
     console.print()
+    start_lights()
+    console.print()
 
-    if console.width >= len(rows[0]) + 2:
+    streak_width = len(_STREAKS[0]) + 1
 
-        for row in rows:
+    if console.width >= len(rows[0]) + streak_width + 4:
+
+        for index, row in enumerate(rows):
             text = Text("  ")
+            text.append(_STREAKS[index], style=TRACK_EDGE)
+            text.append(" ")
             for char in row:
-                # Solid blocks bright, box-drawing "shadow" darker.
+                # Solid blocks glow, box-drawing "shadow" stays dark.
                 text.append(
                     char,
-                    style="bold cyan" if char == "█" else "dark_cyan",
+                    style=f"bold {_LOGO_SHADES[index]}" if char == "█" else DEEP_RED,
                 )
             console.print(text, no_wrap=True, overflow="crop")
 
     else:
-        console.print(f"  [bold cyan]{word}[/bold cyan]")
+        console.print(f"  [bold red]{word}[/bold red]")
 
+    console.print()
+    kerb()
     console.print()
     console.print(
         f"  [dim]by[/dim] [bold white]{AUTHOR}[/bold white]"
-        f"   [dim]·[/dim]   [bold cyan]{escape(report)}[/bold cyan]"
+        f"   [red]◆[/red]   [bold white]{escape(report.upper())}[/bold white]"
+        f"   [dim]· night race[/dim]"
     )
     console.print(f"  [dim]{TAGLINE}[/dim]")
 
@@ -167,14 +237,30 @@ def banner(report, word="WIP"):
 # SECTIONS & FIELDS
 # ============================================================
 
-def section(title):
-    """── title ─────────────────────"""
+_turn = 0
 
-    label = f"── {title} "
-    fill = "─" * max(4, _width() - len(label))
+
+def section(title):
+    """▍ T1  TITLE  ━━━━━━━━━━━━━━━━━
+
+    Each section is the next numbered turn of the lap.
+    """
+
+    global _turn
+    _turn += 1
+
+    turn = f"T{_turn}"
+    name = str(title).upper()
+    used = 2 + len(turn) + 2 + len(name) + 2
+    fill = "━" * max(4, _width() - used)
 
     console.print()
-    console.print(f"[dim]{label}{fill}[/dim]")
+    console.print(
+        f"[bold red]▍[/bold red] [dim]{turn}[/dim]  "
+        f"[bold white]{escape(name)}[/bold white]  [track]{fill}[/track]",
+        no_wrap=True,
+        overflow="crop",
+    )
     console.print()
 
 
@@ -202,7 +288,9 @@ def fail(message, detail=""):
 
 
 def warn(message):
-    console.print(f"  [yellow]![/yellow]  {message}")
+    """  ⚑  message   (yellow flag)"""
+
+    console.print(f"  [yellow]⚑[/yellow]  {message}")
 
 
 def ask_date():
@@ -215,8 +303,8 @@ def ask_date():
     while True:
 
         value = console.input(
-            f"  [cyan]?[/cyan] [bold]tanggal[/bold] "
-            f"[dim](YYYY-MM-DD · enter = {today})[/dim] [cyan]›[/cyan] "
+            f"  [bold red]▶[/bold red] [bold white]tanggal[/bold white] "
+            f"[dim](YYYY-MM-DD · enter = {today})[/dim] [red]›[/red] "
         ).strip()
 
         if not value:
@@ -237,33 +325,42 @@ def ask_date():
 
 def _counter(number, total):
     width = len(str(total))
-    return f"{number:>{width}}/{total}"
+    return f"LAP {number:>{width}}/{total}"
+
+
+# Most rows seen in the current block. A new high shows in purple, like
+# the fastest sector on a timing screen.
+_best_rows = 0
 
 
 def block_header(name, right=""):
     """
-    ┌ LOSS                          15 bagian
-    │
+    ┏━ LOSS ━━━━━━━━━━━━━━━━━━━━ 15 bagian
+    ┃
     """
 
-    gap = " " * max(2, _width() - 2 - len(name) - len(right))
+    global _best_rows
+    _best_rows = 0
+
+    used = 3 + len(name) + 2 + len(right)
+    fill = "━" * max(2, _width() - used)
 
     console.print(
-        f"[dim]┌[/dim] [bold white]{escape(name)}[/bold white]"
-        f"{gap}[dim]{escape(right)}[/dim]",
+        f"[red]┏━[/red] [bold white]{escape(name)}[/bold white] "
+        f"[track]{fill}[/track] [dim]{escape(right)}[/dim]",
         no_wrap=True,
         overflow="crop",
     )
     console.print(GUTTER)
 
 
-def _item(icon, number, total, name, detail, name_style=""):
+def _item(bar, number, total, name, detail, name_style=""):
     label = f"{escape(name):<20}"
     if name_style:
         label = f"[{name_style}]{label}[/{name_style}]"
 
     console.print(
-        f"{GUTTER}   {icon}  [dim]{_counter(number, total)}[/dim]   "
+        f"{GUTTER}  {bar}  [dim]{_counter(number, total)}[/dim]  "
         f"{label} {detail}",
         no_wrap=True,
         overflow="ellipsis",
@@ -271,32 +368,44 @@ def _item(icon, number, total, name, detail, name_style=""):
 
 
 def item_ok(number, total, name, rows):
-    _item("[green]✓[/green]", number, total, name, f"[dim]{rows} baris[/dim]")
+    global _best_rows
+
+    if rows > _best_rows:
+        _best_rows = rows
+        _item(
+            "[purple]▰▰▰[/purple]", number, total, name,
+            f"[bold purple]{rows}[/bold purple] [dim]baris[/dim]",
+        )
+    else:
+        _item(
+            "[green]▰▰▰[/green]", number, total, name,
+            f"[green]{rows}[/green] [dim]baris[/dim]",
+        )
 
 
 def item_empty(number, total, name):
-    _item("[dim]·[/dim]", number, total, name, "[dim]kosong[/dim]", "dim")
+    _item("[track]▱▱▱[/track]", number, total, name, "[dim]kosong[/dim]", "dim")
 
 
 def item_warn(number, total, name, reason):
     _item(
-        "[yellow]‼[/yellow]", number, total, name,
-        f"[yellow]{escape(reason)}[/yellow]",
+        "[yellow]▰▰▰[/yellow]", number, total, name,
+        f"[yellow]⚑ {escape(reason)}[/yellow]",
     )
 
 
 def item_fail(number, total, name, reason):
     _item(
-        "[red]✗[/red]", number, total, name,
+        "[red]▰▰▰[/red]", number, total, name,
         f"[dim]{escape(first_line(reason, 50))}[/dim]", "red",
     )
 
 
 def block_note(message, icon="!", color="yellow"):
-    """│        ! message"""
+    """┃       ! message"""
 
     console.print(
-        f"{GUTTER}        [{color}]{icon}[/{color}]  [dim]{message}[/dim]",
+        f"{GUTTER}       [{color}]{icon}[/{color}]  [dim]{message}[/dim]",
         no_wrap=True,
         overflow="ellipsis",
     )
@@ -304,16 +413,16 @@ def block_note(message, icon="!", color="yellow"):
 
 def block_footer(done, total, rows, empty, failed, duration):
     """
-    │
-    └ ■ selesai   14/15 bagian   245 baris   1 kosong   1m02s
+    ┃
+    ┗━ ▚▚▚ selesai   14/15 bagian   245 baris   1 kosong   1m02s
     """
 
     if failed:
-        color, label = "yellow", "sebagian"
+        flag = "[yellow]⚑ sebagian[/yellow]"
     elif rows:
-        color, label = "green", "selesai"
+        flag = "[bold white]▚▚▚[/bold white] [green]selesai[/green]"
     else:
-        color, label = "yellow", "kosong"
+        flag = "[yellow]⚑ kosong[/yellow]"
 
     extras = []
     if empty:
@@ -323,11 +432,11 @@ def block_footer(done, total, rows, empty, failed, duration):
 
     console.print(GUTTER)
     console.print(
-        f"[dim]└[/dim] [{color}]■ {label}[/{color}]   "
+        f"[red]┗━[/red] {flag}   "
         f"[bold white]{done}/{total} bagian[/bold white]   "
-        f"[bold white]{rows}[/bold white] baris   "
+        f"[bold white]{rows}[/bold white] [dim]baris[/dim]   "
         + ("   ".join(extras) + "   " if extras else "")
-        + f"[dim]{format_duration(duration)}[/dim]",
+        + f"[cyan]{format_duration(duration)}[/cyan]",
         no_wrap=True,
         overflow="ellipsis",
     )
@@ -337,10 +446,35 @@ def block_footer(done, total, rows, empty, failed, duration):
 # ACTIVITY SPINNER
 # ============================================================
 
+class _StartLights:
+    """Spinner made of the five start lights filling up, then going out."""
+
+    # Number of lights on in each frame; the last frame is lights out.
+    FRAMES = [0, 1, 2, 3, 4, 5, 5, 5, 0]
+    INTERVAL = 0.16
+
+    def __init__(self):
+        self.text = Text()
+
+    def __rich__(self):
+        tick = int(time.monotonic() / self.INTERVAL)
+        lit = self.FRAMES[tick % len(self.FRAMES)]
+
+        line = Text(no_wrap=True)
+        for index in range(5):
+            if index < lit:
+                line.append("●", style=f"bold {NEON_RED}")
+            else:
+                line.append("○", style=TRACK_EDGE)
+        line.append("  ")
+        line.append_text(self.text)
+        return line
+
+
 class Activity:
     """Animated line showing what is happening right now.
 
-    │   ⠋ memuat CUTTING 2 · 1/15
+    ┃   ●●●○○  memuat CUTTING 2 · 1/15
 
     It disappears when stopped, so only the permanent lines remain.
     """
@@ -348,14 +482,14 @@ class Activity:
     def __init__(self, markup="", gutter=True):
 
         self._prefix = f"{GUTTER}   " if gutter else "  "
-        self._spinner = Spinner("dots", style="cyan")
+        self._lights = _StartLights()
 
         # Keep the activity on one line: long labels are cut with "…"
         # instead of wrapping, which would leave stray lines behind.
         grid = Table.grid()
         grid.add_column(no_wrap=True, width=4 if gutter else 2)
         grid.add_column(no_wrap=True, overflow="ellipsis")
-        grid.add_row(Text.from_markup(self._prefix), self._spinner)
+        grid.add_row(Text.from_markup(self._prefix), self._lights)
 
         self._live = Live(
             grid,
@@ -369,8 +503,8 @@ class Activity:
     def update(self, markup):
         text = Text.from_markup(markup)
         text.no_wrap = True
-        text.truncate(max(10, console.width - 7), overflow="ellipsis")
-        self._spinner.update(text=text)
+        text.truncate(max(10, console.width - 13), overflow="ellipsis")
+        self._lights.text = text
 
     def __enter__(self):
         self._live.start()
@@ -423,9 +557,15 @@ def finish_plain(started_at, success=True):
     console.print()
 
     if success:
-        console.print(f"[green]✓[/green] Selesai · [dim]{duration}[/dim]")
+        console.print(
+            f"[bold white]▚▚▚[/bold white] [bold green]Selesai[/bold green] "
+            f"[dim]·[/dim] [cyan]{duration}[/cyan]"
+        )
     else:
-        console.print(f"[red]✗[/red] Gagal · [dim]{duration}[/dim]")
+        console.print(
+            f"[red]⚑[/red] [bold red]Gagal[/bold red] "
+            f"[dim]·[/dim] [cyan]{duration}[/cyan]"
+        )
 
     console.print()
 
@@ -436,14 +576,17 @@ def finish(started_at, success):
     console.print()
 
     if success:
+        kerb()
+        console.print()
         console.print(
-            f"[green]✓[/green] Selesai · [dim]{duration} · "
-            "browser dibiarkan terbuka untuk dicek manual[/dim]"
+            f"[bold white]▚▚▚[/bold white] [bold green]CHEQUERED FLAG[/bold green] "
+            f"[dim]·[/dim] [cyan]{duration}[/cyan] "
+            "[dim]· browser dibiarkan terbuka untuk dicek manual[/dim]"
         )
     else:
         console.print(
-            f"[yellow]![/yellow] Selesai dengan masalah · [dim]{duration} · "
-            "cek pesan di atas[/dim]"
+            f"[yellow]⚑[/yellow] [bold yellow]Selesai dengan masalah[/bold yellow] "
+            f"[dim]·[/dim] [cyan]{duration}[/cyan] [dim]· cek pesan di atas[/dim]"
         )
 
     console.print()
