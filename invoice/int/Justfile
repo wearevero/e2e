@@ -1,5 +1,20 @@
-install:
-    pip install -r requirements.txt
+# invoice/int — aplikasi Streamlit konversi proforma invoice.
+#
+#   just install    pasang library ke .venv (atau: just setup invoice dari root)
+#   just run        buka aplikasi -> http://localhost:8501
 
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
+venv_py := justfile_directory() / if os_family() == "windows" { ".venv/Scripts/python.exe" } else { ".venv/bin/python" }
+sys_py := if os_family() == "windows" { "python" } else { "python3" }
+py := if path_exists(venv_py) == "true" { quote(venv_py) } else { sys_py }
+call := if os_family() == "windows" { "& " } else { "" }
+
+# jalankan aplikasi
 run:
-    python app.py
+    {{call}}{{py}} -m streamlit run app.py
+
+# buat .venv dan pasang library
+install:
+    {{sys_py}} -m venv .venv
+    {{call}}{{quote(venv_py)}} -m pip install -r requirements.txt
