@@ -14,6 +14,7 @@ data/
 
 # chromedriver, diunduh otomatis (`just driver`)
 drivers/
+driver/
 
 # log & file sementara
 *.log
