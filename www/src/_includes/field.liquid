@@ -1,0 +1,54 @@
+<div class="field" data-field="{{ f.name }}" data-type="{{ f.type }}"{% if f.showIf %} data-show-if="{{ f.showIf }}"{% endif %}>
+{%- case f.type %}
+{%- when "checkbox" %}
+  <label class="check">
+    <input type="checkbox" name="{{ f.name }}"{% if f.default %} checked{% endif %}>
+    <span>{{ f.label }}</span>
+  </label>
+{%- when "select" %}
+  <label for="f-{{ f.name }}">{{ f.label }}</label>
+  <select id="f-{{ f.name }}" name="{{ f.name }}">
+    {%- for o in f.options %}
+    <option value="{{ o.value }}"{% if o.value == f.default %} selected{% endif %}>{{ o.label }}</option>
+    {%- endfor %}
+  </select>
+{%- when "multi" %}
+  <span class="label">{{ f.label }}</span>
+  <div class="chips">
+    {%- for o in f.options %}
+    <label class="chip">
+      <input type="checkbox" name="{{ f.name }}" value="{{ o.value }}"{% if f.default contains o.value %} checked{% endif %}>
+      <span>{{ o.label }}</span>
+    </label>
+    {%- endfor %}
+  </div>
+{%- when "path" %}
+  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <div class="with-btn">
+    <input id="f-{{ f.name }}" type="text" name="{{ f.name }}" spellcheck="false" autocomplete="off"
+           placeholder="{{ f.placeholder | default: 'Tempel path folder, atau klik Pilih…' }}">
+    <button type="button" class="btn ghost" data-browse>Pilih…</button>
+  </div>
+{%- when "date" %}
+  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <div class="with-btn">
+    <input id="f-{{ f.name }}" type="date" name="{{ f.name }}">
+    <button type="button" class="btn ghost" data-preset="0">Hari ini</button>
+    <button type="button" class="btn ghost" data-preset="-1">Kemarin</button>
+    <button type="button" class="btn ghost" data-preset="">Kosongkan</button>
+  </div>
+{%- when "datetime" %}
+  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <input id="f-{{ f.name }}" type="datetime-local" name="{{ f.name }}">
+{%- when "number" %}
+  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <input id="f-{{ f.name }}" type="number" name="{{ f.name }}" value="{{ f.default }}"
+         {% if f.min != nil %}min="{{ f.min }}"{% endif %} {% if f.max != nil %}max="{{ f.max }}"{% endif %} step="{{ f.step | default: 1 }}">
+{%- else %}
+  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ f.default }}" placeholder="{{ f.placeholder }}" spellcheck="false" autocomplete="off">
+{%- endcase %}
+{%- if f.help %}
+  <p class="help">{{ f.help }}</p>
+{%- endif %}
+</div>

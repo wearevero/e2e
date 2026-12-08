@@ -9,6 +9,7 @@ Automation tools for repetitive daily work. Each tool lives in its own directory
 | [`backup/`](backup/)           | Scheduled folder and MySQL backups with retention              | PowerShell, Bash        |
 | [`image/`](image/)             | Find new files by date and copy them; compress, resize, rename | Python, Pillow          |
 | [`pull-file/`](pull-file/)     | Copy a list of files, or files by date, to another folder      | Bash, PowerShell        |
+| [`www/`](www/)                 | Web UI to run the tools above from the browser, with live logs | Node, 11ty, Liquid      |
 
 ## Rules
 

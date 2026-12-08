@@ -1,0 +1,23 @@
+# e2e web — UI untuk menjalankan semua script otomasi dari browser.
+#
+#   just setup     sekali saja: pasang 11ty
+#   just           jalankan server, lalu buka http://localhost:4321
+#   just dev       sama, tapi halaman dibangun ulang tiap file berubah
+
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
+# jalankan server
+start:
+    node server.js
+
+# jalankan server + rebuild otomatis saat file berubah
+dev:
+    node server.js --dev
+
+# pasang dependensi (11ty)
+setup:
+    npm install --no-audit --no-fund
+
+# hanya build halaman statis ke _site/
+build:
+    npx @11ty/eleventy

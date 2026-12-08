@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "www",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["www/server.js", "--dev"],
+      "port": 4321
+    }
+  ]
+}

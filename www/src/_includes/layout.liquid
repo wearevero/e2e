@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if title %}{{ title }} · {% endif %}e2e</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111'/%3E%3Cpath d='M9 16h14M17 10l6 6-6 6' stroke='%23fff' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <aside class="side">
+    <a class="brand" href="/">
+      <span class="brand-mark">e2e</span>
+      <span class="brand-sub">automation</span>
+    </a>
+    <nav>
+      {%- for group in tools.groups %}
+      <div class="nav-group">
+        <div class="nav-title">{{ group.title }}</div>
+        {%- assign items = tools.items | where: "group", group.id %}
+        {%- for t in items %}
+        {%- assign here = "/t/" | append: t.id | append: "/" %}
+        <a href="{{ here }}" class="nav-item{% if page.url == here %} active{% endif %}" data-tool-link="{{ t.id }}">
+          <span>{{ t.title }}</span><i class="dot" aria-hidden="true"></i>
+        </a>
+        {%- endfor %}
+      </div>
+      {%- endfor %}
+    </nav>
+    <div class="side-foot">CLI tetap jalan seperti biasa.<br>UI ini hanya pintasan.</div>
+  </aside>
+
+  <main class="main">
+    {{ content }}
+  </main>
+
+  <dialog id="browser" class="browser">
+    <form method="dialog" class="browser-inner">
+      <header>
+        <strong>Pilih folder</strong>
+        <button class="icon" value="cancel" aria-label="Tutup">✕</button>
+      </header>
+      <div class="browser-shortcuts" data-shortcuts></div>
+      <div class="browser-path">
+        <button type="button" class="btn ghost sm" data-up>↑ Naik</button>
+        <code data-current>—</code>
+      </div>
+      <ul class="browser-list" data-list></ul>
+      <footer>
+        <span class="muted" data-info></span>
+        <button type="button" class="btn" data-choose>Pilih folder ini</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "e2e-www",
+  "private": true,
+  "type": "module",
+  "description": "Web UI to run the e2e automation scripts",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --dev",
+    "build": "eleventy"
+  },
+  "dependencies": {
+    "@11ty/eleventy": "^3.1.8"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

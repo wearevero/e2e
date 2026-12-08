@@ -1,0 +1,32 @@
+---
+layout: layout.liquid
+title: Beranda
+---
+<header class="page-head">
+  <div class="crumb">e2e</div>
+  <h1>Otomasi, tanpa mengetik perintah.</h1>
+  <p class="lead">Pilih alat, isi formulirnya, tekan Jalankan. Output muncul langsung di layar. Semua alat tetap bisa dijalankan dari terminal seperti biasa.</p>
+</header>
+
+{%- for group in tools.groups %}
+<section class="group">
+  <h2>{{ group.title }}</h2>
+  <div class="grid">
+    {%- assign items = tools.items | where: "group", group.id %}
+    {%- for t in items %}
+    <a class="card tile" href="/t/{{ t.id }}/" data-tool-link="{{ t.id }}">
+      <span class="tile-title">{{ t.title }} <i class="dot" aria-hidden="true"></i></span>
+      <span class="tile-text">{{ t.summary }}</span>
+      {%- if t.platform and t.platform != env.platform %}
+      <span class="tag">khusus {% if t.platform == "win32" %}Windows{% else %}{{ t.platform }}{% endif %}</span>
+      {%- endif %}
+    </a>
+    {%- endfor %}
+  </div>
+</section>
+{%- endfor %}
+
+<section class="history">
+  <h2>Riwayat terakhir</h2>
+  <ul class="runs" data-runs><li class="muted">Belum ada yang dijalankan sejak server menyala.</li></ul>
+</section>

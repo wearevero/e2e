@@ -37,7 +37,7 @@ from .prompt import ask, ask_choice, ask_folder, ask_int, ask_yes
 
 DATE_YMD = r"(?P<y>\d{4})[-/.](?P<m>\d{1,2})[-/.](?P<d>\d{1,2})"
 DATE_DMY = r"(?P<d>\d{1,2})[-/.](?P<m>\d{1,2})[-/.](?P<y>\d{4})"
-TIME = r"(?:[ T_](?P<H>\d{1,2})(?::(?P<M>\d{2})(?::(?P<S>\d{2}))?)?)?"
+TIME = r"(?:[ Tt_](?P<H>\d{1,2})(?::(?P<M>\d{2})(?::(?P<S>\d{2}))?)?)?"
 RELATIVE = {"m": "minutes", "j": "hours", "h": "days"}
 
 

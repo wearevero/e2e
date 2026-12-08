@@ -1,0 +1,449 @@
+// e2e web — serves the 11ty site and runs the automation scripts.
+//
+//   node server.js          build the site once, then serve
+//   node server.js --dev    rebuild on every change
+//
+// Only commands defined in src/_data/tools.json can run. Arguments are passed
+// to the process as a list (no shell), and by default the server listens on
+// 127.0.0.1 only.
+
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const SITE = path.join(HERE, "_site");
+const TOOLS_FILE = path.join(HERE, "src", "_data", "tools.json");
+
+const PORT = Number(process.env.PORT || 4321);
+const HOST = process.env.HOST || "127.0.0.1";
+const ALLOW_HOSTS = (process.env.ALLOW_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+const DEV = process.argv.includes("--dev");
+const IS_WIN = process.platform === "win32";
+
+const MAX_LINES = 5000;
+const MAX_JOBS = 30;
+const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g;
+
+// ---------------------------------------------------------------------------
+// tools.json -> command line
+// ---------------------------------------------------------------------------
+
+function loadTools() {
+  const data = JSON.parse(fs.readFileSync(TOOLS_FILE, "utf8"));
+  return new Map(data.items.map((t) => [t.id, t]));
+}
+
+function venvPython(dir) {
+  const venv = IS_WIN
+    ? path.join(ROOT, dir, ".venv", "Scripts", "python.exe")
+    : path.join(ROOT, dir, ".venv", "bin", "python");
+  if (fs.existsSync(venv)) return venv;
+  return IS_WIN ? "python" : "python3";
+}
+
+let bashCache;
+function findBash() {
+  if (!IS_WIN) return "bash";
+  if (bashCache) return bashCache;
+  // C:\Windows\System32\bash.exe is WSL, not Git Bash: look next to git.exe instead
+  const candidates = [];
+  for (const dir of (process.env.PATH || "").split(";")) {
+    if (dir && fs.existsSync(path.join(dir, "git.exe"))) {
+      for (const rel of ["../bin", "../usr/bin", "../../bin", "../../usr/bin"]) {
+        candidates.push(path.join(dir, rel, "bash.exe"));
+      }
+    }
+  }
+  candidates.push("C:\\Program Files\\Git\\bin\\bash.exe");
+  bashCache = candidates.find((p) => fs.existsSync(p)) || "bash";
+  return bashCache;
+}
+
+function special(token) {
+  const py = token.match(/^\{py:([^}]+)\}$/);
+  if (py) return venvPython(py[1]);
+  if (token === "{bash}") return findBash();
+  return null;
+}
+
+function isSet(v) {
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === "boolean") return v;
+  return v != null && String(v).trim() !== "";
+}
+
+// "name", "!name", "name=a|b", "name!=a|b", "name~value" (array contains)
+function test(cond, values) {
+  let m;
+  if ((m = cond.match(/^(\w+)!=(.*)$/))) return !m[2].split("|").includes(String(values[m[1]] ?? ""));
+  if ((m = cond.match(/^(\w+)=(.*)$/))) return m[2].split("|").includes(String(values[m[1]] ?? ""));
+  if ((m = cond.match(/^(\w+)~(.*)$/))) return [].concat(values[m[1]] ?? []).includes(m[2]);
+  if (cond.startsWith("!")) return !isSet(values[cond.slice(1)]);
+  return isSet(values[cond]);
+}
+
+function expand(item, values, keepEmpty) {
+  const s = special(item);
+  if (s) return [s];
+  const whole = item.match(/^\{(\w+)\}$/);
+  if (whole) {
+    const v = values[whole[1]];
+    if (Array.isArray(v)) return v.map(String);
+    if (!isSet(v)) return keepEmpty ? [""] : null;
+    return [String(v)];
+  }
+  let missing = false;
+  const out = item.replace(/\{(\w+)\}/g, (_, k) => {
+    if (!isSet(values[k])) missing = true;
+    return isSet(values[k]) ? String(values[k]) : "";
+  });
+  return missing && !keepEmpty ? null : [out];
+}
+
+function buildArgs(tool, values) {
+  const out = [];
+  for (const item of tool.run) {
+    if (typeof item === "string") {
+      out.push(...(expand(item, values, false) || []));
+      continue;
+    }
+    if (item.when && !test(item.when, values)) continue;
+    const parts = [];
+    let complete = true;
+    for (const a of item.args) {
+      const r = expand(a, values, !!item.keepEmpty);
+      if (!r) { complete = false; break; }
+      parts.push(...r);
+    }
+    if (complete) out.push(...parts);
+  }
+  return out;
+}
+
+function normalize(tool, raw = {}) {
+  const fields = tool.fields || [];
+  const values = {};
+  for (const f of fields) {
+    let v = raw[f.name];
+    if (f.type === "checkbox") v = v === true || v === "true" || v === "on";
+    else if (f.type === "multi") {
+      const allowed = new Set(f.options.map((o) => o.value));
+      v = [].concat(v ?? []).map(String).filter((x) => allowed.has(x));
+    } else {
+      v = v == null ? "" : String(v).trim();
+      if (f.type === "path") v = v.replace(/^["']+|["']+$/g, "");
+      if (f.type === "datetime") v = v.replace("T", " ");
+    }
+    values[f.name] = v;
+  }
+  const errors = [];
+  for (const f of fields) {
+    if (f.showIf && !test(f.showIf, values)) {
+      values[f.name] = f.type === "multi" ? [] : f.type === "checkbox" ? false : "";
+      continue;
+    }
+    const v = values[f.name];
+    if (f.required && !isSet(v)) errors.push(`${f.label} wajib diisi`);
+    if (f.type === "select" && v !== "" && !f.options.some((o) => o.value === v)) errors.push(`${f.label}: pilihan tidak valid`);
+    if (f.type === "number" && v !== "" && !Number.isFinite(Number(v))) errors.push(`${f.label} harus angka`);
+    if (typeof v === "string" && v.startsWith("-")) errors.push(`${f.label} tidak boleh diawali tanda "-"`);
+  }
+  return { values, errors };
+}
+
+function quoteArg(a) {
+  if (a === "") return '""';
+  return /[\s"'&|<>^;$`]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a;
+}
+
+function displayCommand(args) {
+  // show venv paths relative to the repo, the rest as typed
+  return args.map((a, i) => quoteArg(i === 0 && a.startsWith(ROOT) ? path.relative(ROOT, a) : a)).join(" ");
+}
+
+// ---------------------------------------------------------------------------
+// Jobs
+// ---------------------------------------------------------------------------
+
+const jobs = new Map();
+let seq = 0;
+
+function summary(job) {
+  const { lines, listeners, proc, ...rest } = job;
+  return { ...rest, lineCount: lines.length };
+}
+
+function emit(job, event) {
+  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  for (const res of job.listeners) res.write(payload);
+}
+
+function pushLine(job, kind, text) {
+  const line = { k: kind, s: text };
+  job.lines.push(line);
+  if (job.lines.length > MAX_LINES) job.lines.splice(0, job.lines.length - MAX_LINES);
+  emit(job, { type: "line", ...line });
+}
+
+function finish(job, code) {
+  if (job.status !== "running") return;
+  job.code = code;
+  job.ended = Date.now();
+  job.status = job.stopped ? "stopped" : code === 0 ? "ok" : "fail";
+  emit(job, { type: "end", job: summary(job) });
+  for (const res of job.listeners) res.end();
+  job.listeners.clear();
+}
+
+function pipeLines(job, stream, kind) {
+  const decoder = new StringDecoder("utf8");
+  let buffer = "";
+  const flush = (text) => pushLine(job, kind, text.replace(ANSI, "").split("\r").pop());
+  stream.on("data", (chunk) => {
+    buffer += decoder.write(chunk);
+    const parts = buffer.split(/\r?\n/);
+    buffer = parts.pop();
+    parts.forEach(flush);
+  });
+  stream.on("end", () => {
+    buffer += decoder.end();
+    if (buffer) flush(buffer);
+  });
+}
+
+function pruneJobs() {
+  const done = [...jobs.values()].filter((j) => j.status !== "running");
+  while (jobs.size > MAX_JOBS && done.length) jobs.delete(done.shift().id);
+}
+
+function startJob(tool, values) {
+  const args = buildArgs(tool, values);
+  const [cmd, ...rest] = args;
+  const cwd = path.join(ROOT, tool.cwd || ".");
+  const job = {
+    id: String(++seq), tool: tool.id, title: tool.title, link: tool.link || null,
+    command: displayCommand(args), cwd: path.relative(ROOT, cwd) || ".",
+    status: "running", code: null, started: Date.now(), ended: null, stopped: false,
+    lines: [], listeners: new Set(), proc: null,
+  };
+  jobs.set(job.id, job);
+  pruneJobs();
+  pushLine(job, "cmd", `$ ${job.command}`);
+
+  const env = {
+    ...process.env,
+    PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1",
+    NO_COLOR: "1", TERM: "dumb", COLUMNS: "110",
+  };
+  const proc = spawn(cmd, rest, { cwd, env, windowsHide: true, detached: !IS_WIN, stdio: ["ignore", "pipe", "pipe"] });
+  job.proc = proc;
+  proc.on("error", (e) => {
+    pushLine(job, "err", e.code === "ENOENT" ? `tidak ditemukan: ${cmd} (sudah terpasang?)` : `gagal menjalankan: ${e.message}`);
+    finish(job, -1);
+  });
+  pipeLines(job, proc.stdout, "out");
+  pipeLines(job, proc.stderr, "err");
+  proc.on("close", (code) => finish(job, code ?? -1));
+  return job;
+}
+
+function stopJob(job) {
+  if (job.status !== "running" || !job.proc?.pid) return;
+  job.stopped = true;
+  if (IS_WIN) spawn("taskkill", ["/pid", String(job.proc.pid), "/T", "/F"], { windowsHide: true });
+  else {
+    try { process.kill(-job.proc.pid, "SIGTERM"); } catch { job.proc.kill("SIGTERM"); }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Folder browser
+// ---------------------------------------------------------------------------
+
+function shortcuts() {
+  const home = os.homedir();
+  const list = [{ name: "Home", path: home }];
+  for (const sub of ["Desktop", "Documents", "Downloads", "Pictures"]) {
+    const p = path.join(home, sub);
+    if (fs.existsSync(p)) list.push({ name: sub, path: p });
+  }
+  if (IS_WIN) {
+    for (const letter of "CDEFGHIJKLMNOPQRSTUVWXYZ") {
+      const p = `${letter}:\\`;
+      if (fs.existsSync(p)) list.push({ name: `${letter}:`, path: p });
+    }
+  } else list.push({ name: "/", path: "/" });
+  return list;
+}
+
+function listDir(target) {
+  if (!target) return { path: "", parent: null, dirs: [], shortcuts: shortcuts() };
+  const abs = path.resolve(target);
+  const entries = fs.readdirSync(abs, { withFileTypes: true });
+  const dirs = entries
+    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !e.name.startsWith("$"))
+    .map((e) => ({ name: e.name, path: path.join(abs, e.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+  const files = entries.filter((e) => e.isFile()).length;
+  const parent = path.dirname(abs) === abs ? "" : path.dirname(abs);
+  return { path: abs, parent, dirs, files, shortcuts: shortcuts() };
+}
+
+function reveal(target) {
+  const opener = IS_WIN ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
+  spawn(opener, [target], { detached: true, stdio: "ignore", windowsHide: false }).unref();
+}
+
+// ---------------------------------------------------------------------------
+// HTTP
+// ---------------------------------------------------------------------------
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2",
+};
+
+function send(res, status, body, type = "application/json") {
+  res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store" });
+  res.end(type === "application/json" ? JSON.stringify(body) : body);
+}
+
+// Blocks DNS rebinding and cross-site requests from other pages in the browser.
+function allowed(req) {
+  const host = (req.headers.host || "").toLowerCase();
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  if (!local && !ALLOW_HOSTS.includes(host)) return false;
+  if (req.method !== "GET") {
+    const origin = req.headers.origin;
+    if (origin && new URL(origin).host.toLowerCase() !== host) return false;
+    if (!(req.headers["content-type"] || "").startsWith("application/json")) return false;
+  }
+  return true;
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > 1_000_000) { reject(new Error("body terlalu besar")); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on("end", () => {
+      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); }
+      catch { reject(new Error("JSON tidak valid")); }
+    });
+  });
+}
+
+function serveStatic(req, res, pathname) {
+  let rel = decodeURIComponent(pathname);
+  if (rel.endsWith("/")) rel += "index.html";
+  const file = path.resolve(SITE, "." + rel);
+  if (!file.startsWith(SITE)) return send(res, 403, "forbidden", "text/plain");
+  let target = file;
+  if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, "index.html");
+  if (!fs.existsSync(target)) {
+    const notFound = path.join(SITE, "404.html");
+    return fs.existsSync(notFound)
+      ? send(res, 404, fs.readFileSync(notFound), TYPES[".html"])
+      : send(res, 404, "not found", "text/plain");
+  }
+  send(res, 200, fs.readFileSync(target), TYPES[path.extname(target)] || "application/octet-stream");
+}
+
+function stream(req, res, job) {
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+  res.write(`data: ${JSON.stringify({ type: "start", job: summary(job), lines: job.lines })}\n\n`);
+  if (job.status !== "running") {
+    res.write(`data: ${JSON.stringify({ type: "end", job: summary(job) })}\n\n`);
+    return res.end();
+  }
+  job.listeners.add(res);
+  const ping = setInterval(() => res.write(": ping\n\n"), 20000);
+  req.on("close", () => { clearInterval(ping); job.listeners.delete(res); });
+}
+
+async function api(req, res, url) {
+  const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
+  const tools = loadTools();
+
+  if (req.method === "POST" && (parts[1] === "run" || parts[1] === "preview")) {
+    const body = await readJson(req);
+    const tool = tools.get(body.tool);
+    if (!tool) return send(res, 404, { error: "alat tidak dikenal" });
+    const { values, errors } = normalize(tool, body.values);
+    const command = displayCommand(buildArgs(tool, values));
+    if (parts[1] === "preview") return send(res, 200, { command, errors, cwd: tool.cwd || "." });
+    if (errors.length) return send(res, 400, { error: errors.join("; "), errors });
+    if (tool.platform && tool.platform !== process.platform) return send(res, 400, { error: `alat ini hanya untuk ${tool.platform}` });
+    const busy = [...jobs.values()].find((j) => j.tool === tool.id && j.status === "running");
+    if (busy) return send(res, 409, { error: "alat ini masih berjalan", id: busy.id });
+    return send(res, 200, summary(startJob(tool, values)));
+  }
+
+  if (parts[1] === "jobs") {
+    if (parts.length === 2) return send(res, 200, [...jobs.values()].reverse().map(summary));
+    const job = jobs.get(parts[2]);
+    if (!job) return send(res, 404, { error: "job tidak ada" });
+    if (parts[3] === "stream") return stream(req, res, job);
+    if (parts[3] === "stop" && req.method === "POST") { stopJob(job); return send(res, 200, summary(job)); }
+    return send(res, 200, { ...summary(job), lines: job.lines });
+  }
+
+  if (parts[1] === "fs") {
+    try { return send(res, 200, listDir(url.searchParams.get("path") || "")); }
+    catch (e) { return send(res, 400, { error: `tidak bisa membuka folder: ${e.code || e.message}` }); }
+  }
+
+  if (parts[1] === "reveal" && req.method === "POST") {
+    const { path: target } = await readJson(req);
+    if (!target || !fs.existsSync(target)) return send(res, 404, { error: "folder tidak ada" });
+    reveal(path.resolve(target));
+    return send(res, 200, { ok: true });
+  }
+
+  send(res, 404, { error: "tidak ada" });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (!allowed(req)) return send(res, 403, { error: "ditolak" });
+  const url = new URL(req.url, "http://localhost");
+  try {
+    if (url.pathname.startsWith("/api/")) return await api(req, res, url);
+    if (req.method !== "GET") return send(res, 405, { error: "metode tidak didukung" });
+    serveStatic(req, res, url.pathname);
+  } catch (e) {
+    if (!res.headersSent) send(res, 500, { error: e.message });
+  }
+});
+
+async function build() {
+  process.chdir(HERE);
+  fs.rmSync(SITE, { recursive: true, force: true }); // no stale pages from removed tools
+  const { Eleventy } = await import("@11ty/eleventy");
+  const eleventy = new Eleventy("src", "_site", { quietMode: true, configPath: "eleventy.config.js" });
+  await eleventy.init();
+  if (DEV) await eleventy.watch(); // builds once, then again on every change
+  else await eleventy.write();
+}
+
+await build();
+server.listen(PORT, HOST, () => {
+  console.log(`e2e web  ->  http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}${DEV ? "   (dev: rebuild otomatis)" : ""}`);
+  console.log("Ctrl+C untuk berhenti");
+});
+
+function shutdown() {
+  for (const job of jobs.values()) stopJob(job);
+  process.exit(0);
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

@@ -1,0 +1,69 @@
+---
+layout: layout.liquid
+pagination:
+  data: tools.items
+  size: 1
+  alias: tool
+permalink: "t/{{ tool.id }}/"
+eleventyComputed:
+  title: "{{ tool.title }}"
+---
+{%- assign group = tools.groups | where: "id", tool.group | first %}
+{%- assign unsupported = false %}
+{%- if tool.platform and tool.platform != env.platform %}{% assign unsupported = true %}{% endif %}
+
+<header class="page-head">
+  <div class="crumb">{{ group.title }}</div>
+  <h1>{{ tool.title }}</h1>
+  <p class="lead">{{ tool.summary }}</p>
+</header>
+
+<div class="tool" data-tool="{{ tool.id }}"{% if tool.link %} data-link="{{ tool.link }}"{% endif %}>
+  <form class="card form" data-form novalidate>
+    {%- if tool.note %}
+    <p class="note">{{ tool.note }}</p>
+    {%- endif %}
+    {%- if unsupported %}
+    <p class="note warn">Alat ini hanya bisa dijalankan di {% if tool.platform == "win32" %}Windows{% else %}{{ tool.platform }}{% endif %}.</p>
+    {%- endif %}
+
+    {%- if tool.fields.size > 0 %}
+    <div class="fields">
+      {%- for f in tool.fields %}
+        {%- render "field.liquid", f: f %}
+      {%- endfor %}
+    </div>
+    {%- endif %}
+
+    <div class="command">
+      <span class="label">Perintah CLI yang dijalankan</span>
+      <code data-preview>…</code>
+      <button type="button" class="btn ghost sm" data-copy>Salin</button>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" data-run{% if unsupported %} disabled{% endif %}>
+        {%- if tool.longRunning %}Jalankan aplikasi{% else %}Jalankan{% endif -%}
+      </button>
+      <button type="button" class="btn danger" data-stop hidden>Hentikan</button>
+      {%- if tool.link %}
+      <a class="btn ghost" href="{{ tool.link }}" target="_blank" rel="noopener" data-open-link hidden>Buka aplikasi ↗</a>
+      {%- endif %}
+      <span class="status" data-status></span>
+    </div>
+    <p class="error" data-error hidden></p>
+  </form>
+
+  <section class="card console-card">
+    <header class="console-head">
+      <strong>Output</strong>
+      <span class="muted" data-meta></span>
+    </header>
+    <pre class="console" data-console><span class="muted">Belum ada yang dijalankan.</span></pre>
+  </section>
+
+  <section class="history">
+    <h2>Riwayat alat ini</h2>
+    <ul class="runs" data-runs data-filter="{{ tool.id }}"><li class="muted">Belum ada.</li></ul>
+  </section>
+</div>

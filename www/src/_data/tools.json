@@ -1,0 +1,235 @@
+{
+  "groups": [
+    { "id": "wip", "title": "WIP" },
+    { "id": "image", "title": "Image & file" },
+    { "id": "backup", "title": "Backup" },
+    { "id": "invoice", "title": "Invoice" }
+  ],
+  "items": [
+    {
+      "id": "wip-run",
+      "group": "wip",
+      "title": "Tarik + proses",
+      "summary": "Tarik laporan WIP dari sistem lalu proses jadi file TRX siap upload.",
+      "cwd": "wip",
+      "run": [
+        "{py:wip}", "-m", "service", "run", "{tanggal}", "{jenis}",
+        { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-seg2", "{inv_seg2}"] },
+        { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-pnr", "{inv_pnr}"] }
+      ],
+      "fields": [
+        { "name": "tanggal", "label": "Tanggal", "type": "date", "help": "Kosong = hari ini." },
+        { "name": "jenis", "label": "Laporan", "type": "multi", "default": ["filling", "loss", "komponen"],
+          "options": [{ "value": "filling", "label": "Filling" }, { "value": "loss", "label": "Loss" }, { "value": "komponen", "label": "Komponen" }],
+          "help": "Tidak ada yang dicentang = semua." },
+        { "name": "inv_seg2", "label": "Invoice SEG2", "type": "text", "showIf": "jenis~komponen", "help": "Untuk baris PART IN > 0 (INV 3). Kosong = dibiarkan kosong." },
+        { "name": "inv_pnr", "label": "Invoice PNR", "type": "text", "showIf": "jenis~komponen", "help": "Untuk baris PURE METAL > 0 (INV 6). Kosong = dibiarkan kosong." }
+      ]
+    },
+    {
+      "id": "wip-tarik",
+      "group": "wip",
+      "title": "Tarik data mentah",
+      "summary": "Hanya unduh laporan mentah dari sistem, tanpa diproses.",
+      "cwd": "wip",
+      "run": ["{py:wip}", "-m", "service", "tarik", "{tanggal}", "{jenis}"],
+      "fields": [
+        { "name": "tanggal", "label": "Tanggal", "type": "date", "help": "Kosong = hari ini." },
+        { "name": "jenis", "label": "Laporan", "type": "multi", "default": ["filling", "loss", "komponen"],
+          "options": [{ "value": "filling", "label": "Filling" }, { "value": "loss", "label": "Loss" }, { "value": "komponen", "label": "Komponen" }],
+          "help": "Tidak ada yang dicentang = semua." }
+      ]
+    },
+    {
+      "id": "wip-proses",
+      "group": "wip",
+      "title": "Proses ulang",
+      "summary": "Proses data mentah yang sudah ada tanpa menarik ulang dari sistem.",
+      "cwd": "wip",
+      "run": [
+        "{py:wip}", "-m", "service", "proses", "{tanggal}", "{jenis}",
+        { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-seg2", "{inv_seg2}"] },
+        { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-pnr", "{inv_pnr}"] }
+      ],
+      "fields": [
+        { "name": "tanggal", "label": "Tanggal", "type": "date", "help": "Kosong = folder tanggal terbaru." },
+        { "name": "jenis", "label": "Laporan", "type": "multi", "default": ["filling", "loss", "komponen"],
+          "options": [{ "value": "filling", "label": "Filling" }, { "value": "loss", "label": "Loss" }, { "value": "komponen", "label": "Komponen" }],
+          "help": "Tidak ada yang dicentang = semua." },
+        { "name": "inv_seg2", "label": "Invoice SEG2", "type": "text", "showIf": "jenis~komponen", "help": "Kosong = dibiarkan kosong." },
+        { "name": "inv_pnr", "label": "Invoice PNR", "type": "text", "showIf": "jenis~komponen", "help": "Kosong = dibiarkan kosong." }
+      ]
+    },
+    {
+      "id": "wip-status",
+      "group": "wip",
+      "title": "Status folder",
+      "summary": "Lihat isi folder hasil untuk satu tanggal.",
+      "cwd": "wip",
+      "run": ["{py:wip}", "-m", "service", "status", "{tanggal}"],
+      "fields": [
+        { "name": "tanggal", "label": "Tanggal", "type": "date", "help": "Kosong = folder tanggal terbaru." }
+      ]
+    },
+    {
+      "id": "wip-driver",
+      "group": "wip",
+      "title": "Chromedriver",
+      "summary": "Cek atau perbarui chromedriver agar cocok dengan Google Chrome.",
+      "cwd": "wip",
+      "run": [
+        "{py:wip}", "-m", "service", "driver",
+        { "when": "mode=check", "args": ["--check"] },
+        { "when": "mode=latest", "args": ["--latest"] },
+        { "when": "force", "args": ["--force"] }
+      ],
+      "fields": [
+        { "name": "mode", "label": "Aksi", "type": "select", "default": "check",
+          "options": [
+            { "value": "check", "label": "Cek, perbarui hanya kalau beda versi" },
+            { "value": "match", "label": "Unduh yang cocok dengan Chrome" },
+            { "value": "latest", "label": "Unduh versi Stable terbaru" }
+          ] },
+        { "name": "force", "label": "Unduh ulang walau sudah terbaru", "type": "checkbox", "showIf": "mode!=check" }
+      ]
+    },
+    {
+      "id": "image-compare",
+      "group": "image",
+      "title": "Cari file baru",
+      "summary": "Cari file yang baru dalam rentang waktu tertentu, lalu salin ke folder lain.",
+      "cwd": "image",
+      "run": [
+        "{py:image}", "img.py", "compare", "{sumber}",
+        { "when": "periode!=custom", "args": ["{periode}"] },
+        { "when": "periode=custom", "args": ["--dari", "{dari}"] },
+        { "when": "periode=custom", "args": ["--sampai", "{sampai}"] },
+        { "args": ["--ext", "{ext}"] },
+        { "when": "basis=dibuat", "args": ["--basis", "dibuat"] },
+        { "args": ["--tujuan", "{tujuan}"] },
+        { "when": "datar", "args": ["--datar"] },
+        { "when": "timpa", "args": ["--timpa"] },
+        { "when": "coba", "args": ["--coba"] }
+      ],
+      "fields": [
+        { "name": "sumber", "label": "Folder sumber", "type": "path", "required": true },
+        { "name": "periode", "label": "Periode", "type": "select", "default": "hari-ini",
+          "options": [
+            { "value": "hari-ini", "label": "Hari ini" },
+            { "value": "kemarin", "label": "Kemarin" },
+            { "value": "3j", "label": "3 jam terakhir" },
+            { "value": "3h", "label": "3 hari terakhir" },
+            { "value": "7h", "label": "7 hari terakhir" },
+            { "value": "minggu-ini", "label": "Minggu ini" },
+            { "value": "bulan-ini", "label": "Bulan ini" },
+            { "value": "tahun-ini", "label": "Tahun ini" },
+            { "value": "custom", "label": "Rentang tertentu…" }
+          ] },
+        { "name": "dari", "label": "Dari", "type": "datetime", "required": true, "showIf": "periode=custom" },
+        { "name": "sampai", "label": "Sampai", "type": "datetime", "showIf": "periode=custom", "help": "Kosong = sampai sekarang." },
+        { "name": "ext", "label": "Hanya ekstensi", "type": "text", "placeholder": "jpg,png,pdf", "help": "Kosong = semua file." },
+        { "name": "basis", "label": "Waktu file", "type": "select", "default": "diubah",
+          "options": [{ "value": "diubah", "label": "Terakhir diubah" }, { "value": "dibuat", "label": "Dibuat" }] },
+        { "name": "tujuan", "label": "Salin ke folder", "type": "path", "help": "Kosong = hanya tampilkan daftar, tidak menyalin." },
+        { "name": "datar", "label": "Tanpa struktur subfolder", "type": "checkbox", "showIf": "tujuan" },
+        { "name": "timpa", "label": "Timpa file yang bentrok", "type": "checkbox", "showIf": "tujuan" },
+        { "name": "coba", "label": "Simulasi saja (tidak menyalin)", "type": "checkbox", "showIf": "tujuan" }
+      ]
+    },
+    {
+      "id": "image-compress",
+      "group": "image",
+      "title": "Kompres ke WebP",
+      "summary": "Ubah semua gambar di folder jadi WebP dan lihat berapa ukuran yang dihemat.",
+      "cwd": "image",
+      "run": ["{py:image}", "img.py", "compress", "{sumber}", "{tujuan}", { "args": ["--kualitas", "{kualitas}"] }],
+      "fields": [
+        { "name": "sumber", "label": "Folder gambar", "type": "path", "required": true },
+        { "name": "tujuan", "label": "Folder hasil", "type": "path", "required": true },
+        { "name": "kualitas", "label": "Kualitas", "type": "number", "default": 80, "min": 1, "max": 100, "help": "Makin kecil makin hemat. 70–85 biasanya pas." }
+      ]
+    },
+    {
+      "id": "image-resize",
+      "group": "image",
+      "title": "Ubah ukuran",
+      "summary": "Perkecil atau perbesar semua gambar di folder.",
+      "cwd": "image",
+      "run": [
+        "{py:image}", "img.py", "resize", "{sumber}", "{tujuan}",
+        { "when": "mode=skala", "args": ["--skala", "{skala}"] },
+        { "when": "mode=lebar|keduanya", "args": ["--lebar", "{lebar}"] },
+        { "when": "mode=tinggi|keduanya", "args": ["--tinggi", "{tinggi}"] }
+      ],
+      "fields": [
+        { "name": "sumber", "label": "Folder gambar", "type": "path", "required": true },
+        { "name": "tujuan", "label": "Folder hasil", "type": "path", "required": true },
+        { "name": "mode", "label": "Berdasarkan", "type": "select", "default": "skala",
+          "options": [
+            { "value": "skala", "label": "Skala" },
+            { "value": "lebar", "label": "Lebar (tinggi menyesuaikan)" },
+            { "value": "tinggi", "label": "Tinggi (lebar menyesuaikan)" },
+            { "value": "keduanya", "label": "Lebar dan tinggi tertentu" }
+          ] },
+        { "name": "skala", "label": "Skala", "type": "number", "default": 0.5, "min": 0.01, "step": 0.05, "required": true, "showIf": "mode=skala", "help": "0.5 = setengah ukuran." },
+        { "name": "lebar", "label": "Lebar (px)", "type": "number", "default": 1280, "min": 1, "required": true, "showIf": "mode=lebar|keduanya" },
+        { "name": "tinggi", "label": "Tinggi (px)", "type": "number", "default": 720, "min": 1, "required": true, "showIf": "mode=tinggi|keduanya" }
+      ]
+    },
+    {
+      "id": "image-rename",
+      "group": "image",
+      "title": "Nama bernomor",
+      "summary": "Salin file ke folder lain dengan nama bernomor urut, mis. Comp_01.png.",
+      "cwd": "image",
+      "run": [
+        "{py:image}", "img.py", "rename", "{sumber}", "{tujuan}",
+        { "args": ["--pola", "{pola}"] },
+        { "args": ["--digit", "{digit}"] },
+        { "args": ["--mulai", "{mulai}"] },
+        { "when": "timpa", "args": ["--timpa"] }
+      ],
+      "fields": [
+        { "name": "sumber", "label": "Folder asal", "type": "path", "required": true },
+        { "name": "tujuan", "label": "Folder hasil", "type": "path", "required": true },
+        { "name": "pola", "label": "Pola nama", "type": "text", "default": "%n", "placeholder": "Comp_%n", "help": "%n diganti nomor urut. Ekstensi asli dipertahankan." },
+        { "name": "digit", "label": "Jumlah digit", "type": "number", "default": 2, "min": 1, "max": 10, "help": "2 → 01, 3 → 001." },
+        { "name": "mulai", "label": "Mulai dari nomor", "type": "number", "default": 1, "min": 0 },
+        { "name": "timpa", "label": "Timpa nama yang sudah ada", "type": "checkbox" }
+      ]
+    },
+    {
+      "id": "backup-assets",
+      "group": "backup",
+      "title": "Backup folder",
+      "summary": "Salin folder ke lokasi backup bertanggal, opsional di-zip, hapus backup lama.",
+      "note": "Pengaturan dibaca dari backup/assets/.env (SOURCE_DIR, BACKUP_ROOT, RETENTION_DAYS, COMPRESS).",
+      "platform": "win32",
+      "cwd": "backup/assets",
+      "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "main.ps1"],
+      "fields": []
+    },
+    {
+      "id": "backup-database",
+      "group": "backup",
+      "title": "Backup database",
+      "summary": "Dump MySQL/MariaDB ke file .sql.gz dan hapus backup lama.",
+      "note": "Pengaturan dibaca dari backup/database/.env. Butuh mysqldump; di Windows dijalankan lewat Git Bash.",
+      "cwd": "backup/database",
+      "run": ["{bash}", "main.sh"],
+      "fields": []
+    },
+    {
+      "id": "invoice-int",
+      "group": "invoice",
+      "title": "Aplikasi invoice",
+      "summary": "Jalankan aplikasi Streamlit untuk mengubah proforma invoice jadi invoice bea cukai.",
+      "note": "Aplikasi tetap berjalan sampai Anda menekan Hentikan.",
+      "longRunning": true,
+      "link": "http://localhost:8501",
+      "cwd": "invoice/int",
+      "run": ["{py:invoice/int}", "-m", "streamlit", "run", "app.py", "--server.headless", "true", "--browser.gatherUsageStats", "false"],
+      "fields": []
+    }
+  ]
+}
