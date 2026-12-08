@@ -187,6 +187,13 @@ def write_trx_rows(ws, first_row: int, head: list[list], block_col: int, blocks:
     old_last = max(last_row(ws, c) for c in (1, 2, 3, 4, 5, block_col))
     if old_last >= first_row + n:
         ws.Range(f"{first_row + n}:{old_last}").Delete()
+    # The template is only formatted for a fixed number of rows (1912 / 1920 / 4111). Drag its
+    # first row down over every data row first, like Excel's fill handle, so rows past the
+    # template keep the same colours, number formats and alignment.
+    if n > 1:
+        used = ws.UsedRange
+        last_col = max(used.Column + used.Columns.Count - 1, block_col + len(blocks[0]) - 1)
+        ws.Range(ws.Cells(first_row, 1), ws.Cells(first_row + n - 1, last_col)).FillDown()
     clear(ws, first_row, 3, first_row + n - 1, block_col + len(blocks[0]) - 1)
     write(ws, first_row, 1, head)
     write(ws, first_row, block_col, blocks)

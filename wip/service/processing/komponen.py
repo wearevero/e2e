@@ -45,6 +45,7 @@ UP_METAL_IN, UP_KET6 = 8, 22                                 # H .. V
 UP_PART_IN, UP_INV3 = 11, 12                                 # K, L
 UP_PURE_METAL, UP_INV6 = 20, 21                              # T, U
 UP_SEC = 26                                                  # Z (CT2 / PNR / SEG2 / ...)
+UP_DOCDATE = 27                                              # AA = date for No Dokumen / ExDokBC
 
 # trx workbook; block = I..W (15 columns), offsets inside the block
 TRX_SHEET, TRX_FIRST_ROW = "Sheet1", 2
@@ -124,6 +125,10 @@ def run(day: dt.date | None = None, raw: Path | None = None,
         ws = wb.Worksheets(UP_SHEET)
         last = UP_FIRST_ROW + u - 1
         extend_formulas(ws, last_row(ws, UP_BARCODE), UP_BARCODE, UP_LAST_COL, last)
+        # the template has "=C1" (not "=$C$1") in AA: copied down it drifts to C2 ("No Dokumen"),
+        # C3, ... and No Dokumen becomes "WPI-No Dokumen-SEG2". Pin every row to the date cell.
+        date_ref = "=" + ws.Range(UP_DATE_CELL).Address  # "$C$1"
+        ws.Range(ws.Cells(UP_FIRST_ROW, UP_DOCDATE), ws.Cells(last, UP_DOCDATE)).Formula = date_ref
         old = max(last_row(ws, c) for c in (1, UP_BARCODE, UP_SEC))
         if old > last:                                   # empty formula rows below the data
             ws.Range(f"{last + 1}:{old}").Delete()
