@@ -7,7 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-ROOT_DIR = Path(__file__).resolve().parents[2]   # src/wip/config.py -> project root
+ROOT_DIR = Path(__file__).resolve().parents[2]   # src/automation/config.py -> project root
 ENV_FILE = ROOT_DIR / ".env"
 ENV_EXAMPLE_FILE = ROOT_DIR / ".env.example"
 

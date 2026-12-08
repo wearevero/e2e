@@ -63,7 +63,7 @@ Every date folder gets a copy of `templates/`; the originals are never modified.
 ## Project layout
 
 ```
-src/wip/
+src/automation/
 ├── cli.py            `wip` command
 ├── config.py         paths and .env
 ├── workspace.py      per-date folders
@@ -75,7 +75,7 @@ templates/            original Excel templates
 scripts/setup.ps1     machine setup
 ```
 
-To add a processor: create `src/wip/processing/<name>.py` with `NAME` and `run(day, raw, **options)`, then register it in `processing/__init__.py`.
+To add a processor: create `src/automation/processing/<name>.py` with `NAME` and `run(day, raw, **options)`, then register it in `processing/__init__.py`.
 
 ## Security
 

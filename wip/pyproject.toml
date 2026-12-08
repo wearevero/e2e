@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-wip = "wip.cli:main"
+wip = "automation.cli:main"
 
 [build-system]
 requires = ["setuptools>=61"]
