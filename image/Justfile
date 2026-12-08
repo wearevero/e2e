@@ -1,0 +1,61 @@
+# image tools — `just` membuka menu interaktif, `just daftar` untuk semua perintah.
+#
+#   just setup                                  sekali saja: buat .venv + pasang Pillow
+#   just                                        menu: pilih alat, lalu jawab pertanyaannya
+#
+#   just compare D:/foto kemarin                lihat file baru (tanpa menyalin)
+#   just compare D:/foto 2026-12 --tujuan E:/arsip
+#   just compare D:/foto --dari 01-12-2026 --sampai "05-12-2026 17:00" --tujuan E:/arsip
+#   just compress D:/foto D:/foto-webp          (--kualitas 70)
+#   just resize D:/foto D:/kecil --lebar 1280   (--tinggi 720 | --skala 0.5)
+#   just rename D:/foto D:/hasil --pola Comp_%n (--digit 3 --mulai 1)
+#
+# Path relatif dihitung dari folder tempat `just` dijalankan.
+
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
+venv_py := justfile_directory() / if os_family() == "windows" { ".venv/Scripts/python.exe" } else { ".venv/bin/python" }
+sys_py := if os_family() == "windows" { "python" } else { "python3" }
+py := if path_exists(venv_py) == "true" { quote(venv_py) } else { sys_py }
+img := py + " " + quote(justfile_directory() / "img.py")
+call := if os_family() == "windows" { "& " } else { "" }
+
+# menu interaktif
+[no-cd]
+@menu:
+    {{call}}{{img}}
+
+# daftar perintah
+@daftar:
+    just --justfile {{quote(justfile())}} --list --unsorted
+
+# cari file baru per rentang waktu, lalu (opsional) salin dengan --tujuan
+[no-cd]
+@compare *args:
+    {{call}}{{img}} compare {{args}}
+
+# kompres gambar ke WebP
+[no-cd]
+@compress sumber tujuan *opsi:
+    {{call}}{{img}} compress {{quote(sumber)}} {{quote(tujuan)}} {{opsi}}
+
+# ubah ukuran gambar (--lebar / --tinggi / --skala)
+[no-cd]
+@resize sumber tujuan *opsi:
+    {{call}}{{img}} resize {{quote(sumber)}} {{quote(tujuan)}} {{opsi}}
+
+# salin dengan nama bernomor urut (--pola Comp_%n)
+[no-cd]
+@rename sumber tujuan *opsi:
+    {{call}}{{img}} rename {{quote(sumber)}} {{quote(tujuan)}} {{opsi}}
+
+# bantuan lengkap satu perintah, mis. just bantuan compare
+@bantuan perintah="":
+    {{call}}{{img}} {{perintah}} --help
+
+# buat .venv dan pasang library (Pillow)
+setup:
+    {{sys_py}} -m venv {{quote(justfile_directory() / ".venv")}}
+    {{call}}{{quote(venv_py)}} -m pip install --upgrade pip -q
+    {{call}}{{quote(venv_py)}} -m pip install -r {{quote(justfile_directory() / "requirements.txt")}} -q
+    @echo "siap. jalankan: just"
