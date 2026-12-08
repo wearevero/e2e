@@ -1,9 +1,9 @@
 {
   "groups": [
-    { "id": "wip", "title": "WIP" },
-    { "id": "image", "title": "Image & file" },
-    { "id": "backup", "title": "Backup" },
-    { "id": "invoice", "title": "Invoice" }
+    { "id": "wip", "title": "WIP", "code": "WIP", "icon": "factory", "summary": "Tarik laporan dari sistem WIP dan siapkan file TRX." },
+    { "id": "image", "title": "Image & file", "code": "IMG", "icon": "image", "summary": "Kompres, ubah ukuran, ganti nama, dan cari file baru." },
+    { "id": "backup", "title": "Backup", "code": "BAK", "icon": "archive", "summary": "Cadangkan folder dan database." },
+    { "id": "invoice", "title": "Invoice", "code": "INV", "icon": "receipt", "summary": "Aplikasi konversi invoice bea cukai." }
   ],
   "items": [
     {

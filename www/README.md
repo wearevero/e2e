@@ -24,6 +24,7 @@ Each tool still needs its own setup (e.g. `just setup` in `image/` and `wip/`). 
 - **Jalankan** starts the script; output streams into the page. **Hentikan** stops it (including child processes).
 - Fields remember their last values in the browser, and **Pilih…** browses folders on this machine.
 - Recent runs are listed on the home page and per tool; a tool cannot be started twice at once.
+- Look: dark/light theme (toggle in the rail), Ctrl+K searches the tools, styled after the JoyCo Hub components with `#1337FF` as primary (set in `site.json`).
 
 ## Adding or changing a tool
 
@@ -79,9 +80,10 @@ www/
 ├── eleventy.config.js
 ├── Justfile
 └── src/
-    ├── _data/tools.json   the tool definitions
+    ├── _data/tools.json   the tool definitions (groups carry code, icon, summary)
+    ├── _data/site.json    brand, primary colour (#1337FF), UI copy
     ├── _data/env.js       build-time platform info
-    ├── _includes/         layout.liquid, field.liquid
+    ├── _includes/         layout, rail, nav, page-head, tile, field, runs, badge, icon, command
     ├── index.liquid       home: all tools + recent runs
     ├── tool.liquid        one page per tool (pagination over tools.json)
     └── assets/            app.css, app.js

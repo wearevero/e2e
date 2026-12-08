@@ -1,55 +1,75 @@
+{%- assign current = rail | default: "home" -%}
+{%- if tool -%}
+  {%- assign tool_group = tools.groups | where: "id", tool.group | first -%}
+  {%- assign crumbs = tool_group.title | append: "|" | append: tool.title | split: "|" -%}
+{%- endif -%}
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if title %}{{ title }} · {% endif %}e2e</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111'/%3E%3Cpath d='M9 16h14M17 10l6 6-6 6' stroke='%23fff' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
+  <meta name="theme-color" content="{{ site.primary }}">
+  <script>document.documentElement.dataset.theme = localStorage.getItem("e2e:theme") || "dark";</script>
+  {%- capture favicon -%}
+  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='{{ site.primary }}'/><path d='M8 16h14M16 10l6 6-6 6' stroke='#fff' stroke-width='3' fill='none'/></svg>
+  {%- endcapture %}
+  <link rel="icon" href="data:image/svg+xml,{{ favicon | strip | url_encode }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ site.fonts }}">
   <link rel="stylesheet" href="/assets/app.css">
+  <style>:root { --primary: {{ site.primary }}; }</style>
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
-  <aside class="side">
-    <a class="brand" href="/">
-      <span class="brand-mark">e2e</span>
-      <span class="brand-sub">automation</span>
-    </a>
-    <nav>
-      {%- for group in tools.groups %}
-      <div class="nav-group">
-        <div class="nav-title">{{ group.title }}</div>
-        {%- assign items = tools.items | where: "group", group.id %}
-        {%- for t in items %}
-        {%- assign here = "/t/" | append: t.id | append: "/" %}
-        <a href="{{ here }}" class="nav-item{% if page.url == here %} active{% endif %}" data-tool-link="{{ t.id }}">
-          <span>{{ t.title }}</span><i class="dot" aria-hidden="true"></i>
-        </a>
-        {%- endfor %}
-      </div>
-      {%- endfor %}
-    </nav>
-    <div class="side-foot">CLI tetap jalan seperti biasa.<br>UI ini hanya pintasan.</div>
-  </aside>
+  <div class="shell">
+    {% render "rail.liquid", tools: tools, site: site, current: current %}
+    {% render "nav.liquid", tools: tools, page: page %}
 
-  <main class="main">
-    {{ content }}
-  </main>
+    <div class="content">
+      <header class="topbar">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="/">{{ site.name | upcase }}</a>
+          {%- for c in crumbs %}
+          <span class="sep">/</span>
+          {%- if forloop.last %}<span aria-current="page">{{ c | upcase }}</span>{% else %}<span>{{ c | upcase }}</span>{% endif %}
+          {%- endfor %}
+        </nav>
+        <span class="topbar-meta">
+          <i class="live-dot" data-live hidden></i>
+          <span data-live-text>{{ site.tagline | upcase }}</span>
+        </span>
+      </header>
+
+      <main class="main">
+        {{ content }}
+      </main>
+
+      <footer class="foot">
+        <span>{{ site.footer }}</span>
+        {%- assign os = site.platforms[env.platform] | default: env.platform %}
+        <span class="mono">{{ os | upcase }} · {{ env.year }}</span>
+      </footer>
+    </div>
+  </div>
 
   <dialog id="browser" class="browser">
     <form method="dialog" class="browser-inner">
       <header>
+        {% render "badge.liquid", text: "Folder" %}
         <strong>Pilih folder</strong>
-        <button class="icon" value="cancel" aria-label="Tutup">✕</button>
+        <button class="icon-btn" value="cancel" aria-label="Tutup">{% render "icon.liquid", name: "close", size: 16 %}</button>
       </header>
       <div class="browser-shortcuts" data-shortcuts></div>
       <div class="browser-path">
-        <button type="button" class="btn ghost sm" data-up>↑ Naik</button>
+        <button type="button" class="btn sm" data-up>{% render "icon.liquid", name: "up", size: 12 %} Naik</button>
         <code data-current>—</code>
       </div>
       <ul class="browser-list" data-list></ul>
       <footer>
-        <span class="muted" data-info></span>
-        <button type="button" class="btn" data-choose>Pilih folder ini</button>
+        <span class="muted mono" data-info></span>
+        <button type="button" class="btn primary" data-choose>{% render "icon.liquid", name: "folder", size: 14 %} Pilih folder ini</button>
       </footer>
     </form>
   </dialog>

@@ -42,6 +42,32 @@ function duration(job) {
   return s < 60 ? `${s.toFixed(1)} dtk` : `${Math.floor(s / 60)} mnt ${Math.round(s % 60)} dtk`;
 }
 const STATUS_TEXT = { running: "berjalan", ok: "selesai", fail: "gagal", stopped: "dihentikan" };
+const BADGE_TONE = { running: "primary", ok: "ok", fail: "fail", stopped: "warn" };
+
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+// "2026-12-07" -> "Senin, 7 Desember 2026" (parsed as a local date, not UTC)
+function longDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return `${HARI[date.getDay()]}, ${d} ${BULAN[m - 1]} ${y}`;
+}
+
+// colour the lines the Python CLIs print: "-> x OK", "!! x gagal", "==== TITLE ===="
+function highlight(text) {
+  if (/^\s*!!|gagal|error|traceback/i.test(text)) return "hl-fail";
+  if (/^\s*->.*\bOK\b|semua OK/i.test(text)) return "hl-ok";
+  if (/^={3,}|^\s*(Tanggal|Folder|Waktu|Status)\s*:/.test(text)) return "hl-head";
+  return "";
+}
+
+async function copy(btn, text) {
+  const label = $("span", btn) || btn;
+  const old = label.textContent;
+  await navigator.clipboard.writeText(text).catch(() => {});
+  label.textContent = "TERSALIN";
+  setTimeout(() => (label.textContent = old), 1200);
+}
 
 // ---------------------------------------------------------------------------
 // Tool page
@@ -89,7 +115,17 @@ function setupTool(root) {
     }
   }
 
+  const dateLabel = $("[data-date-label]", form);
+  function updateDateLabel() {
+    if (!dateLabel) return;
+    const field = dateLabel.closest(".field");
+    const v = $("input[type=date]", field).value;
+    const help = $(".help", field)?.textContent.replace(/^Kosong = /, "").replace(/\.$/, "");
+    dateLabel.textContent = v ? `→ ${longDate(v)}` : `→ kosong: ${help || "bawaan"}`;
+  }
+
   function refresh() {
+    updateDateLabel();
     const v = values();
     for (const f of fields) {
       if (f.dataset.showIf) f.hidden = !test(f.dataset.showIf, v);
@@ -116,10 +152,12 @@ function setupTool(root) {
 
   function appendLine(line) {
     const nearBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
-    const span = document.createElement("span");
-    if (line.k !== "out") span.className = line.k;
-    span.textContent = line.s + "\n";
-    out.appendChild(span);
+    for (const text of line.s.split("\n")) {
+      const div = document.createElement("div");
+      div.className = `line ${line.k === "out" ? highlight(text) : line.k}`;
+      div.textContent = text;
+      out.appendChild(div);
+    }
     if (nearBottom) out.scrollTop = out.scrollHeight;
   }
 
@@ -186,9 +224,11 @@ function setupTool(root) {
 
   $("[data-copy]", root)?.addEventListener("click", async (e) => {
     const text = preview.textContent.replace(/^[^>]*>\s/, "");
-    await navigator.clipboard.writeText(text).catch(() => {});
-    e.target.textContent = "Tersalin";
-    setTimeout(() => (e.target.textContent = "Salin"), 1200);
+    await copy(e.currentTarget, text);
+  });
+
+  $("[data-copy-log]", root)?.addEventListener("click", async (e) => {
+    await copy(e.currentTarget, $$(".line", out).map((l) => l.textContent).join("\n"));
   });
 
   for (const btn of $$("[data-preset]", form)) {
@@ -238,6 +278,11 @@ const Runs = {
     if (!jobs) return;
     const running = new Set(jobs.filter((j) => j.status === "running").map((j) => j.tool));
     for (const el of $$("[data-tool-link]")) el.classList.toggle("running", running.has(el.dataset.toolLink));
+    const live = $("[data-live]");
+    if (live) {
+      live.hidden = !running.size;
+      $("[data-live-text]").textContent = running.size ? `${running.size} ALAT BERJALAN` : live.dataset.idle;
+    }
 
     for (const list of $$("[data-runs]")) {
       const filter = list.dataset.filter;
@@ -256,13 +301,17 @@ const Runs = {
             this.tool.attach(j.id);
           });
         }
+        const id = document.createElement("span");
+        id.className = "id";
+        id.textContent = `#${j.id}`;
         const badge = document.createElement("span");
-        badge.className = `badge ${j.status}`;
-        badge.textContent = STATUS_TEXT[j.status];
+        badge.className = `badge tone-${BADGE_TONE[j.status]}`;
+        badge.textContent = STATUS_TEXT[j.status].toUpperCase();
         const when = document.createElement("span");
         when.className = "when";
         when.textContent = `${duration(j)} · ${ago(j.started)}`;
-        li.append(link, badge, when);
+        if (filter) li.append(link, badge, when);
+        else li.append(id, link, badge, when);
         list.appendChild(li);
       }
     }
@@ -317,7 +366,7 @@ const FolderBrowser = {
     for (const s of data.shortcuts) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "btn ghost sm";
+      b.className = "btn sm";
       b.textContent = s.name;
       b.addEventListener("click", () => this.go(s.path));
       shortcuts.appendChild(b);
@@ -333,13 +382,86 @@ const FolderBrowser = {
       li.appendChild(b);
       list.appendChild(li);
     }
-    if (data.path && !data.dirs.length) list.innerHTML = '<li class="muted" style="padding:10px">Tidak ada subfolder.</li>';
+    if (data.path && !data.dirs.length) list.innerHTML = '<li class="empty">Tidak ada subfolder.</li>';
   },
 };
 
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Chrome: theme toggle, sidebar search (Ctrl+K), scramble on hover
+// ---------------------------------------------------------------------------
+
+function setupTheme() {
+  $("[data-theme-toggle]")?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("e2e:theme", next);
+  });
+}
+
+function setupSearch() {
+  const input = $("[data-search-input]");
+  if (!input) return;
+  const empty = $("[data-search-empty]");
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    for (const group of $$(".nav-group")) {
+      let any = false;
+      for (const a of $$(".nav-item", group)) {
+        const hit = !q || a.dataset.search.includes(q);
+        a.parentElement.hidden = !hit;
+        any ||= hit;
+        shown += hit;
+      }
+      group.hidden = !any;
+      if (q && any) group.open = true;
+    }
+    for (const tile of $$(".tile[data-search]")) tile.hidden = !!q && !tile.dataset.search.includes(q);
+    for (const sec of $$("[data-group]")) sec.hidden = !!q && !$$(".tile", sec).some((t) => !t.hidden);
+    empty.hidden = shown > 0;
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { input.value = ""; input.dispatchEvent(new Event("input")); input.blur(); }
+    if (e.key === "Enter") $$(".nav-item").find((a) => !a.parentElement.hidden)?.click();
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); input.focus(); input.select(); }
+  });
+}
+
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=<>/";
+function scramble(el) {
+  if (el.dataset.busy || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const final = (el.dataset.text ??= el.textContent);
+  el.dataset.busy = "1";
+  let frame = 0;
+  const total = 14;
+  const tick = () => {
+    frame++;
+    const done = Math.floor((frame / total) * final.length);
+    el.textContent = [...final].map((c, i) => (i < done || c === " " ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0])).join("");
+    if (frame < total) requestAnimationFrame(tick);
+    else { el.textContent = final; delete el.dataset.busy; }
+  };
+  requestAnimationFrame(tick);
+}
+function setupScramble() {
+  document.addEventListener("pointerover", (e) => {
+    const host = e.target.closest?.(".tile, .nav-item, .btn");
+    if (!host || host.contains(e.relatedTarget)) return;
+    const el = $("[data-scramble]", host);
+    if (el) scramble(el);
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  const live = $("[data-live-text]");
+  if (live) $("[data-live]").dataset.idle = live.textContent;
+  setupTheme();
+  setupSearch();
+  setupScramble();
   FolderBrowser.init();
   const root = $("[data-tool]");
   if (root) Runs.tool = setupTool(root);

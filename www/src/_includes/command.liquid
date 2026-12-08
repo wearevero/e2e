@@ -1,0 +1,16 @@
+{%- comment -%} Human-readable sketch of a tool's run list, e.g. python -m service run {tanggal} [--inv-pnr …] {%- endcomment -%}
+{%- capture out -%}
+{%- for item in run -%}
+  {%- if item.args -%}
+    [{{ item.args | join: " " }}]
+  {%- elsif item contains "{py:" -%}
+    python
+  {%- elsif item == "{bash}" -%}
+    bash
+  {%- else -%}
+    {{ item }}
+  {%- endif -%}
+  {%- unless forloop.last %} {% endunless -%}
+{%- endfor -%}
+{%- endcapture -%}
+{{- out | strip | escape -}}

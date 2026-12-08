@@ -1,0 +1,24 @@
+{%- comment -%} Tool card: code preview "stage" on top, mono title bar below. {%- endcomment -%}
+{%- capture cmd %}{% render "command.liquid", run: t.run %}{% endcapture -%}
+{%- assign words = cmd | split: " " -%}
+<a class="tile" href="/t/{{ t.id }}/" data-tool-link="{{ t.id }}" data-search="{{ t.title | downcase }} {{ t.summary | downcase }}">
+  <div class="tile-stage">
+    <div class="tile-top">
+      <span class="tile-code">{{ group.code }}</span>
+      {%- if t.platform and t.platform != env.platform %}
+      {%- assign os = site.platforms[t.platform] | default: t.platform %}
+      {% render "badge.liquid", text: os, tone: "warn" %}
+      {%- elsif t.longRunning %}
+      {% render "badge.liquid", text: "app", tone: "primary" %}
+      {%- endif %}
+    </div>
+    <pre class="tile-cmd"><span class="n">1</span><span class="p">$</span> {{ words | slice: 0, 4 | join: " " }}
+<span class="n">2</span>  {{ words | slice: 4, 99 | join: " " | truncate: 64 }}</pre>
+    <p class="tile-text">{{ t.summary }}</p>
+  </div>
+  <div class="tile-bar">
+    <span class="tile-title" data-scramble>{{ t.title | upcase }}</span>
+    <i class="dot" aria-hidden="true"></i>
+    {% render "icon.liquid", name: "arrow", size: 14 %}
+  </div>
+</a>

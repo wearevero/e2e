@@ -1,0 +1,9 @@
+<section class="history">
+  <div class="section-head">
+    <h2>{{ title }}</h2>
+    {% render "badge.liquid", text: "live" %}
+  </div>
+  <ul class="runs" data-runs{% if filter %} data-filter="{{ filter }}"{% endif %}>
+    <li class="empty">{% render "icon.liquid", name: "clock", size: 14 %} {{ empty }}</li>
+  </ul>
+</section>

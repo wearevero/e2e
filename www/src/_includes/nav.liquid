@@ -1,0 +1,33 @@
+{%- comment -%} Sidebar: search + collapsible groups. Needs tools, page. {%- endcomment -%}
+<aside class="side" data-side>
+  <label class="search">
+    {% render "icon.liquid", name: "search", size: 14 %}
+    <input type="search" placeholder="CARI ALAT" data-search-input aria-label="Cari alat" autocomplete="off">
+    <kbd>Ctrl K</kbd>
+  </label>
+  <nav class="side-nav">
+    {%- for group in tools.groups %}
+    {%- assign items = tools.items | where: "group", group.id %}
+    <details class="nav-group" id="nav-{{ group.id }}" open>
+      <summary>
+        {% render "icon.liquid", name: group.icon, size: 14 %}
+        <span>{{ group.title | upcase }}</span>
+        <span class="count">{{ items.size }}</span>
+        <span class="toggle">{% render "icon.liquid", name: "minus", size: 12 %}</span>
+      </summary>
+      <ul>
+        {%- for t in items %}
+        {%- assign here = "/t/" | append: t.id | append: "/" %}
+        <li>
+          <a href="{{ here }}" class="nav-item{% if page.url == here %} active{% endif %}" data-tool-link="{{ t.id }}"
+             data-search="{{ t.title | downcase }} {{ t.summary | downcase }} {{ group.title | downcase }}">
+            <span data-scramble>{{ t.title | upcase }}</span><i class="dot" aria-hidden="true"></i>
+          </a>
+        </li>
+        {%- endfor %}
+      </ul>
+    </details>
+    {%- endfor %}
+    <p class="nav-empty" data-search-empty hidden>Tidak ada alat yang cocok.</p>
+  </nav>
+</aside>

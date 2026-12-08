@@ -1,0 +1,21 @@
+{%- comment -%} Narrow icon rail on the far left, like JoyCo Hub. Needs tools, page, site, current (group id or "home"). {%- endcomment -%}
+<aside class="rail">
+  <a class="rail-brand" href="/" aria-label="{{ site.name }} beranda">
+    <span>{{ site.name | upcase }}</span>
+  </a>
+  <a class="rail-item{% if current == 'home' %} active{% endif %}" href="/" title="Beranda">
+    {%- if current == "home" %}<span class="rail-label">HUB</span>{% endif %}
+    {% render "icon.liquid", name: "home", size: 18 %}
+  </a>
+  {%- for group in tools.groups %}
+  <a class="rail-item{% if current == group.id %} active{% endif %}" href="/#{{ group.id }}" title="{{ group.title }}" data-rail="{{ group.id }}">
+    {%- if current == group.id %}<span class="rail-label">{{ group.title | upcase }}</span>{% endif %}
+    {% render "icon.liquid", name: group.icon, size: 18 %}
+  </a>
+  {%- endfor %}
+  <div class="rail-foot">
+    <button type="button" class="rail-item" data-theme-toggle title="Ganti tema" aria-label="Ganti tema">
+      {% render "icon.liquid", name: "theme", size: 18 %}
+    </button>
+  </div>
+</aside>

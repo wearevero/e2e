@@ -7,63 +7,91 @@ pagination:
 permalink: "t/{{ tool.id }}/"
 eleventyComputed:
   title: "{{ tool.title }}"
+  rail: "{{ tool.group }}"
 ---
 {%- assign group = tools.groups | where: "id", tool.group | first %}
 {%- assign unsupported = false %}
 {%- if tool.platform and tool.platform != env.platform %}{% assign unsupported = true %}{% endif %}
+{%- assign os = site.platforms[tool.platform] | default: tool.platform %}
 
-<header class="page-head">
-  <div class="crumb">{{ group.title }}</div>
-  <h1>{{ tool.title }}</h1>
-  <p class="lead">{{ tool.summary }}</p>
-</header>
+{%- comment -%} position of this tool, for prev / next links {%- endcomment -%}
+{%- for t in tools.items %}{% if t.id == tool.id %}{% assign idx = forloop.index0 %}{% endif %}{% endfor %}
+{%- assign prev_i = idx | minus: 1 %}
+{%- assign next_i = idx | plus: 1 %}
+{%- if idx > 0 %}{% assign prev = tools.items[prev_i] %}{% endif %}
+{%- assign next = tools.items[next_i] %}
+
+{%- capture m1 %}Folder::{{ tool.cwd | default: "." }}/{% endcapture -%}
+{%- capture m2 %}Isian::{{ tool.fields.size }}{% endcapture -%}
+{%- capture m3 %}OS::{{ os | default: "semua" }}{% endcapture -%}
+{%- capture m4 %}Mode::{% if tool.longRunning %}aplikasi{% else %}sekali jalan{% endif %}{% endcapture -%}
+{%- assign meta = m1 | append: "|" | append: m2 | append: "|" | append: m3 | append: "|" | append: m4 | split: "|" -%}
+{% render "page-head.liquid", badge: group.title, title: tool.title, lead: tool.summary, meta: meta %}
 
 <div class="tool" data-tool="{{ tool.id }}"{% if tool.link %} data-link="{{ tool.link }}"{% endif %}>
-  <form class="card form" data-form novalidate>
-    {%- if tool.note %}
-    <p class="note">{{ tool.note }}</p>
-    {%- endif %}
-    {%- if unsupported %}
-    <p class="note warn">Alat ini hanya bisa dijalankan di {% if tool.platform == "win32" %}Windows{% else %}{{ tool.platform }}{% endif %}.</p>
-    {%- endif %}
-
-    {%- if tool.fields.size > 0 %}
-    <div class="fields">
-      {%- for f in tool.fields %}
-        {%- render "field.liquid", f: f %}
-      {%- endfor %}
+  <form class="panel form" data-form novalidate>
+    <div class="panel-head">
+      {% render "badge.liquid", text: "Opsi" %}
+      <span class="muted mono">{{ tool.id }}</span>
     </div>
-    {%- endif %}
+
+    <div class="panel-body">
+      {%- if tool.note %}
+      <p class="note">{{ tool.note }}</p>
+      {%- endif %}
+      {%- if unsupported %}
+      <p class="note warn">Alat ini hanya bisa dijalankan di {{ os }}.</p>
+      {%- endif %}
+
+      {%- if tool.fields.size > 0 %}
+      <div class="fields">
+        {%- for f in tool.fields %}
+          {%- render "field.liquid", f: f, site: site %}
+        {%- endfor %}
+      </div>
+      {%- else %}
+      <p class="empty-fields mono">Tidak ada isian. Langsung tekan Jalankan.</p>
+      {%- endif %}
+    </div>
 
     <div class="command">
-      <span class="label">Perintah CLI yang dijalankan</span>
+      <span class="command-label">{% render "icon.liquid", name: "terminal", size: 14 %} PERINTAH CLI</span>
       <code data-preview>…</code>
-      <button type="button" class="btn ghost sm" data-copy>Salin</button>
+      <button type="button" class="btn sm" data-copy>{% render "icon.liquid", name: "copy", size: 12 %} <span>SALIN</span></button>
     </div>
 
     <div class="actions">
-      <button type="submit" class="btn primary" data-run{% if unsupported %} disabled{% endif %}>
-        {%- if tool.longRunning %}Jalankan aplikasi{% else %}Jalankan{% endif -%}
+      <button type="submit" class="btn primary lg" data-run{% if unsupported %} disabled{% endif %}>
+        {% render "icon.liquid", name: "play", size: 12 %}
+        <span data-scramble>{% if tool.longRunning %}JALANKAN APLIKASI{% else %}JALANKAN{% endif %}</span>
       </button>
-      <button type="button" class="btn danger" data-stop hidden>Hentikan</button>
+      <button type="button" class="btn danger lg" data-stop hidden>{% render "icon.liquid", name: "stop", size: 12 %} HENTIKAN</button>
       {%- if tool.link %}
-      <a class="btn ghost" href="{{ tool.link }}" target="_blank" rel="noopener" data-open-link hidden>Buka aplikasi ↗</a>
+      <a class="btn lg" href="{{ tool.link }}" target="_blank" rel="noopener" data-open-link hidden>{% render "icon.liquid", name: "external", size: 12 %} BUKA APLIKASI</a>
       {%- endif %}
       <span class="status" data-status></span>
     </div>
     <p class="error" data-error hidden></p>
   </form>
 
-  <section class="card console-card">
-    <header class="console-head">
-      <strong>Output</strong>
-      <span class="muted" data-meta></span>
+  <section class="panel console-card">
+    <header class="panel-head">
+      {% render "badge.liquid", text: "Output" %}
+      <span class="muted mono" data-meta></span>
+      <button type="button" class="btn sm ghost" data-copy-log>{% render "icon.liquid", name: "copy", size: 12 %} <span>SALIN LOG</span></button>
     </header>
-    <pre class="console" data-console><span class="muted">Belum ada yang dijalankan.</span></pre>
+    <div class="console" data-console><div class="line muted">Belum ada yang dijalankan.</div></div>
   </section>
 
-  <section class="history">
-    <h2>Riwayat alat ini</h2>
-    <ul class="runs" data-runs data-filter="{{ tool.id }}"><li class="muted">Belum ada.</li></ul>
-  </section>
+  {%- capture runs_title %}Riwayat {{ tool.title | downcase }}{% endcapture %}
+  {% render "runs.liquid", title: runs_title, empty: "Belum ada.", filter: tool.id %}
+
+  <nav class="pager">
+    {%- if prev %}
+    <a class="pager-link" href="/t/{{ prev.id }}/"><span class="muted mono">{% render "icon.liquid", name: "left", size: 12 %} SEBELUMNYA</span><strong>{{ prev.title }}</strong></a>
+    {%- else %}<span></span>{% endif %}
+    {%- if next %}
+    <a class="pager-link next" href="/t/{{ next.id }}/"><span class="muted mono">BERIKUTNYA {% render "icon.liquid", name: "right", size: 12 %}</span><strong>{{ next.title }}</strong></a>
+    {%- endif %}
+  </nav>
 </div>

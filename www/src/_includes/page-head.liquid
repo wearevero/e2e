@@ -1,0 +1,16 @@
+{%- comment -%} Page header: badge, title, lead and optional meta chips (array of "label:value" strings). {%- endcomment -%}
+<header class="page-head">
+  {% render "badge.liquid", text: badge %}
+  <h1>{{ title }}</h1>
+  {%- if lead %}
+  <p class="lead">{{ lead }}</p>
+  {%- endif %}
+  {%- if meta and meta.size > 0 %}
+  <ul class="meta">
+    {%- for m in meta %}
+    {%- assign kv = m | split: "::" %}
+    <li class="chip-meta"><span>{{ kv[0] | upcase }}</span><code>{{ kv[1] }}</code></li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+</header>

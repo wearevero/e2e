@@ -1,51 +1,71 @@
-<div class="field" data-field="{{ f.name }}" data-type="{{ f.type }}"{% if f.showIf %} data-show-if="{{ f.showIf }}"{% endif %}>
+{%- comment -%} One form field from tools.json. Needs f, site. {%- endcomment -%}
+{%- assign type_label = site.fieldTypes[f.type] | default: f.type -%}
+{%- assign wide = false -%}
+{%- if f.type == "path" or f.type == "multi" or f.type == "date" %}{% assign wide = true %}{% endif -%}
+<div class="field{% if wide %} wide{% endif %}" data-field="{{ f.name }}" data-type="{{ f.type }}"{% if f.showIf %} data-show-if="{{ f.showIf }}"{% endif %}>
+{%- capture label -%}
+  <span class="field-label">
+    {{- f.label | upcase -}}
+    {%- if f.required %}<em title="wajib">*</em>{% endif -%}
+  </span>
+  <span class="field-type">{{ type_label | upcase }}</span>
+{%- endcapture -%}
+
 {%- case f.type %}
 {%- when "checkbox" %}
-  <label class="check">
+  <label class="switch">
     <input type="checkbox" name="{{ f.name }}"{% if f.default %} checked{% endif %}>
-    <span>{{ f.label }}</span>
+    <span class="switch-track" aria-hidden="true"><span></span></span>
+    <span class="switch-text">{{ f.label }}</span>
   </label>
 {%- when "select" %}
-  <label for="f-{{ f.name }}">{{ f.label }}</label>
-  <select id="f-{{ f.name }}" name="{{ f.name }}">
-    {%- for o in f.options %}
-    <option value="{{ o.value }}"{% if o.value == f.default %} selected{% endif %}>{{ o.label }}</option>
-    {%- endfor %}
-  </select>
+  <label class="field-head" for="f-{{ f.name }}">{{ label }}</label>
+  <div class="select">
+    <select id="f-{{ f.name }}" name="{{ f.name }}">
+      {%- for o in f.options %}
+      <option value="{{ o.value }}"{% if o.value == f.default %} selected{% endif %}>{{ o.label }}</option>
+      {%- endfor %}
+    </select>
+  </div>
 {%- when "multi" %}
-  <span class="label">{{ f.label }}</span>
-  <div class="chips">
+  <span class="field-head">{{ label }}</span>
+  <div class="segmented" role="group" aria-label="{{ f.label }}">
     {%- for o in f.options %}
-    <label class="chip">
+    <label class="seg">
       <input type="checkbox" name="{{ f.name }}" value="{{ o.value }}"{% if f.default contains o.value %} checked{% endif %}>
-      <span>{{ o.label }}</span>
+      <span><i aria-hidden="true"></i>{{ o.label | upcase }}</span>
     </label>
     {%- endfor %}
   </div>
 {%- when "path" %}
-  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
-  <div class="with-btn">
+  <label class="field-head" for="f-{{ f.name }}">{{ label }}</label>
+  <div class="input-group">
+    <span class="input-icon">{% render "icon.liquid", name: "folder", size: 14 %}</span>
     <input id="f-{{ f.name }}" type="text" name="{{ f.name }}" spellcheck="false" autocomplete="off"
            placeholder="{{ f.placeholder | default: 'Tempel path folder, atau klik Pilih…' }}">
-    <button type="button" class="btn ghost" data-browse>Pilih…</button>
+    <button type="button" class="btn" data-browse>Pilih…</button>
   </div>
 {%- when "date" %}
-  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
-  <div class="with-btn">
+  <label class="field-head" for="f-{{ f.name }}">{{ label }}</label>
+  <div class="input-group date-group">
+    <span class="input-icon">{% render "icon.liquid", name: "calendar", size: 14 %}</span>
     <input id="f-{{ f.name }}" type="date" name="{{ f.name }}">
-    <button type="button" class="btn ghost" data-preset="0">Hari ini</button>
-    <button type="button" class="btn ghost" data-preset="-1">Kemarin</button>
-    <button type="button" class="btn ghost" data-preset="">Kosongkan</button>
+    {%- assign presets = "0:Hari ini,-1:Kemarin,:Kosongkan" | split: "," %}
+    {%- for p in presets %}
+    {%- assign kv = p | split: ":" %}
+    <button type="button" class="btn" data-preset="{{ kv[0] }}">{{ kv[1] }}</button>
+    {%- endfor %}
   </div>
+  <p class="date-label mono" data-date-label></p>
 {%- when "datetime" %}
-  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <label class="field-head" for="f-{{ f.name }}">{{ label }}</label>
   <input id="f-{{ f.name }}" type="datetime-local" name="{{ f.name }}">
 {%- when "number" %}
-  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <label class="field-head" for="f-{{ f.name }}">{{ label }}</label>
   <input id="f-{{ f.name }}" type="number" name="{{ f.name }}" value="{{ f.default }}"
          {% if f.min != nil %}min="{{ f.min }}"{% endif %} {% if f.max != nil %}max="{{ f.max }}"{% endif %} step="{{ f.step | default: 1 }}">
 {%- else %}
-  <label for="f-{{ f.name }}">{{ f.label }}{% if f.required %} <em>*</em>{% endif %}</label>
+  <label class="field-head" for="f-{{ f.name }}">{{ label }}</label>
   <input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ f.default }}" placeholder="{{ f.placeholder }}" spellcheck="false" autocomplete="off">
 {%- endcase %}
 {%- if f.help %}

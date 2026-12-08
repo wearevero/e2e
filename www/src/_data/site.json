@@ -1,0 +1,18 @@
+{
+  "name": "e2e",
+  "tagline": "automation hub",
+  "primary": "#1337FF",
+  "fonts": "https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&display=swap",
+  "home": {
+    "badge": "Hub",
+    "title": "Otomasi, tanpa mengetik perintah.",
+    "lead": "Pilih alat, isi formulirnya, tekan Jalankan. Output muncul langsung di layar. Semua alat tetap bisa dijalankan dari terminal seperti biasa."
+  },
+  "platforms": { "win32": "Windows", "darwin": "macOS", "linux": "Linux" },
+  "fieldTypes": {
+    "text": "teks", "path": "folder", "date": "tanggal", "datetime": "waktu",
+    "number": "angka", "select": "pilihan", "multi": "multi", "checkbox": "opsi"
+  },
+  "status": { "running": "berjalan", "ok": "selesai", "fail": "gagal", "stopped": "dihentikan" },
+  "footer": "CLI tetap jalan seperti biasa. UI ini hanya pintasan."
+}

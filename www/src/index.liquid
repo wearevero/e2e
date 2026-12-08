@@ -1,32 +1,34 @@
 ---
 layout: layout.liquid
 title: Beranda
+rail: home
+crumbs: ["Beranda"]
 ---
-<header class="page-head">
-  <div class="crumb">e2e</div>
-  <h1>Otomasi, tanpa mengetik perintah.</h1>
-  <p class="lead">Pilih alat, isi formulirnya, tekan Jalankan. Output muncul langsung di layar. Semua alat tetap bisa dijalankan dari terminal seperti biasa.</p>
-</header>
+{%- assign total = tools.items.size -%}
+{%- assign apps = tools.items | where: "longRunning", true -%}
+{%- assign local = 0 -%}
+{%- for t in tools.items %}{% unless t.platform and t.platform != env.platform %}{% assign local = local | plus: 1 %}{% endunless %}{% endfor -%}
+{%- capture m1 %}Alat::{{ total }}{% endcapture -%}
+{%- capture m2 %}Grup::{{ tools.groups.size }}{% endcapture -%}
+{%- capture m3 %}Siap jalan::{{ local }}/{{ total }}{% endcapture -%}
+{%- capture m4 %}Aplikasi::{{ apps.size }}{% endcapture -%}
+{%- assign meta = m1 | append: "|" | append: m2 | append: "|" | append: m3 | append: "|" | append: m4 | split: "|" -%}
+{% render "page-head.liquid", badge: site.home.badge, title: site.home.title, lead: site.home.lead, meta: meta %}
 
 {%- for group in tools.groups %}
-<section class="group">
-  <h2>{{ group.title }}</h2>
+{%- assign items = tools.items | where: "group", group.id %}
+<section class="group" id="{{ group.id }}" data-group>
+  <div class="section-head">
+    <h2>{% render "icon.liquid", name: group.icon, size: 16 %} {{ group.title }}</h2>
+    <span class="count-chip">{{ items.size }}</span>
+    {%- if group.summary %}<p class="section-sub">{{ group.summary }}</p>{% endif %}
+  </div>
   <div class="grid">
-    {%- assign items = tools.items | where: "group", group.id %}
     {%- for t in items %}
-    <a class="card tile" href="/t/{{ t.id }}/" data-tool-link="{{ t.id }}">
-      <span class="tile-title">{{ t.title }} <i class="dot" aria-hidden="true"></i></span>
-      <span class="tile-text">{{ t.summary }}</span>
-      {%- if t.platform and t.platform != env.platform %}
-      <span class="tag">khusus {% if t.platform == "win32" %}Windows{% else %}{{ t.platform }}{% endif %}</span>
-      {%- endif %}
-    </a>
+      {% render "tile.liquid", t: t, group: group, env: env, site: site %}
     {%- endfor %}
   </div>
 </section>
 {%- endfor %}
 
-<section class="history">
-  <h2>Riwayat terakhir</h2>
-  <ul class="runs" data-runs><li class="muted">Belum ada yang dijalankan sejak server menyala.</li></ul>
-</section>
+{% render "runs.liquid", title: "Riwayat terakhir", empty: "Belum ada yang dijalankan sejak server menyala." %}
