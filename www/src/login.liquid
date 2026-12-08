@@ -1,0 +1,64 @@
+---
+permalink: login/index.html
+eleventyExcludeFromCollections: true
+---
+{%- comment -%} Standalone sign-in page: no rail/nav, so nothing here calls the locked API. {%- endcomment -%}
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Masuk · {{ site.name }}</title>
+  <meta name="theme-color" content="{{ site.primary }}">
+  <script>document.documentElement.dataset.theme = localStorage.getItem("e2e:theme") || "dark";</script>
+  {%- capture favicon -%}
+  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='{{ site.primary }}'/><path d='M3 7h7.2L7.6 4.4 9 3l5 5-5 5-1.4-1.4L10.2 9H3z' fill='#fff'/></svg>
+  {%- endcapture %}
+  <link rel="icon" href="data:image/svg+xml,{{ favicon | strip | url_encode }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ site.fonts }}">
+  <link rel="stylesheet" href="/assets/app.css">
+  <style>:root { --primary: {{ site.primary }}; }</style>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body class="login-body" data-page="login">
+  <main class="login">
+    <section class="login-brand" aria-hidden="true">
+      <div class="login-mark">{{ site.name | upcase }}</div>
+      <pre class="login-grid">{% for i in (1..6) %}+ + + + + + + + + + + +
+{% endfor %}</pre>
+      <p class="login-tag mono">{{ site.tagline | upcase }}</p>
+    </section>
+
+    <section class="login-panel">
+      <div class="login-top">
+        {% render "badge.liquid", text: "Akses terbatas", tone: "primary" %}
+        <button type="button" class="btn ghost icon-only" data-theme-toggle title="Ganti tema" aria-label="Ganti tema">{% render "icon.liquid", name: "theme" %}</button>
+      </div>
+      <h1 class="login-title">Masuk dulu.</h1>
+      <p class="login-lead">UI ini menjalankan skrip otomasi di mesin ini. Gunakan akun yang diatur di <code>www/.env</code>.</p>
+
+      <form class="login-form" data-login novalidate>
+        <label class="login-field">
+          <span class="field-label">PENGGUNA</span>
+          <input type="text" name="user" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        </label>
+        <label class="login-field">
+          <span class="field-label">KATA SANDI</span>
+          <span class="login-pass">
+            <input type="password" name="password" autocomplete="current-password" required>
+            <button type="button" class="btn ghost sm" data-reveal aria-pressed="false">LIHAT</button>
+          </span>
+        </label>
+        <p class="field-error login-error" data-login-error hidden>{% render "icon.liquid", name: "alert" %}<span></span></p>
+        <button type="submit" class="btn primary lg login-submit" data-login-submit>
+          <span class="btn-label">MASUK</span>{% render "icon.liquid", name: "arrow" %}
+        </button>
+      </form>
+      <p class="login-foot mono">Sesi berlaku sampai keluar atau habis waktu.</p>
+    </section>
+  </main>
+</body>
+</html>

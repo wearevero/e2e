@@ -92,6 +92,10 @@ async function api(path, body, { timeout = 15000 } = {}) {
   }
   Server.set(true);
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.login) {
+    location.href = `/login/?next=${encodeURIComponent(location.pathname + location.search)}`;
+    throw new ApiError(data.error, { status: 401, data });
+  }
   if (!res.ok) throw new ApiError(data.error || `Kesalahan server (HTTP ${res.status})`, { status: res.status, data });
   return data;
 }
@@ -591,7 +595,8 @@ function setupTool(root) {
   function updateDateLabel() {
     if (!dateLabel) return;
     const field = dateLabel.closest(".field");
-    const v = $("input[type=date]", field).value;
+    const v = $("[data-date-value]", field).value;
+    DatePicker.show(field);
     const help = $(".help", field)?.textContent.replace(/^Kosong = /, "").replace(/\.$/, "");
     dateLabel.textContent = v ? `→ ${longDate(v)}` : `→ kosong: ${help || "bawaan"}`;
   }
@@ -747,6 +752,7 @@ function setupTool(root) {
   $("[data-reset]", root)?.addEventListener("click", () => {
     localStorage.removeItem(storeKey);
     form.reset();
+    $$("[data-date-value]", form).forEach((i) => { i.value = ""; }); // hidden inputs ignore reset()
     clearErrors();
     refresh();
     toast({ tone: "info", title: "Isian direset", text: "Kembali ke nilai awal.", timeout: 2500 });
@@ -1031,6 +1037,143 @@ function setupScramble() {
 // Pixel icons only look sharp when their box starts on a whole device pixel. Text widths and
 // centring often leave them at x.4 / y.5, so shift each one (via `translate`, which leaves
 // `transform` free for hover effects) to the nearest device pixel.
+// ---------------------------------------------------------------------------
+// Date picker: calendar popover for [data-datepicker] fields
+// ---------------------------------------------------------------------------
+
+const DatePicker = {
+  open: null, // { group, focus: iso of the highlighted day }
+
+  iso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  },
+  parse(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  },
+
+  // keep the trigger text in step with the hidden value (called from refresh)
+  show(scope) {
+    const group = $("[data-datepicker]", scope);
+    if (!group) return;
+    const v = $("[data-date-value]", group).value;
+    const text = $("[data-date-text]", group);
+    text.textContent = v ? v.split("-").reverse().join("/") : "dd/mm/yyyy";
+    text.classList.toggle("empty", !v);
+  },
+
+  init() {
+    for (const group of $$("[data-datepicker]")) {
+      const trigger = $("[data-date-trigger]", group);
+      const pop = $("[data-date-pop]", group);
+      trigger.addEventListener("click", () => (this.open?.group === group ? this.close() : this.openFor(group)));
+      trigger.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); this.openFor(group); }
+      });
+      for (const b of $$("[data-dp-step]", pop)) b.addEventListener("click", () => this.step(Number(b.dataset.dpStep)));
+      $("[data-dp-title]", pop).addEventListener("click", () => { this.open.focus = this.iso(new Date()); this.render(); });
+      $("[data-dp-today]", pop).addEventListener("click", () => this.pick(this.iso(new Date())));
+      $("[data-dp-clear]", pop).addEventListener("click", () => this.pick(""));
+      $("[data-dp-grid]", pop).addEventListener("click", (e) => {
+        const day = e.target.closest("[data-iso]");
+        if (day) this.pick(day.dataset.iso);
+      });
+      pop.addEventListener("keydown", (e) => this.key(e));
+      this.show(group.parentElement);
+    }
+    document.addEventListener("pointerdown", (e) => {
+      if (this.open && !this.open.group.contains(e.target)) this.close(false);
+    });
+  },
+
+  openFor(group) {
+    this.close(false);
+    const v = $("[data-date-value]", group).value;
+    this.open = { group, focus: v || this.iso(new Date()) };
+    const pop = $("[data-date-pop]", group);
+    const trigger = $("[data-date-trigger]", group);
+    pop.hidden = false;
+    pop.classList.remove("up");
+    trigger.setAttribute("aria-expanded", "true");
+    this.render();
+    // flip upward when there is no room below
+    const r = pop.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 8 && r.height + 8 < trigger.getBoundingClientRect().top) pop.classList.add("up");
+    $(".dp-day.focus", pop)?.focus();
+  },
+
+  close(refocus = true) {
+    if (!this.open) return;
+    const { group } = this.open;
+    $("[data-date-pop]", group).hidden = true;
+    const trigger = $("[data-date-trigger]", group);
+    trigger.setAttribute("aria-expanded", "false");
+    this.open = null;
+    if (refocus) trigger.focus();
+  },
+
+  pick(iso) {
+    const input = $("[data-date-value]", this.open.group);
+    input.value = iso;
+    this.close();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  },
+
+  step(months) {
+    const f = this.parse(this.open.focus);
+    const target = new Date(f.getFullYear(), f.getMonth() + months, 1);
+    const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+    target.setDate(Math.min(f.getDate(), last));
+    this.open.focus = this.iso(target);
+    this.render();
+  },
+
+  key(e) {
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return this.close(); }
+    if (e.key === "PageUp" || e.key === "PageDown") {
+      e.preventDefault();
+      this.step(e.key === "PageUp" ? -1 : 1);
+    } else if (e.key in moves && e.target.closest(".dp-grid")) {
+      e.preventDefault();
+      const d = this.parse(this.open.focus);
+      d.setDate(d.getDate() + moves[e.key]);
+      this.open.focus = this.iso(d);
+      this.render();
+    } else return;
+    $(".dp-day.focus", this.open.group)?.focus();
+  },
+
+  render() {
+    const { group, focus } = this.open;
+    const selected = $("[data-date-value]", group).value;
+    const today = this.iso(new Date());
+    const f = this.parse(focus);
+    const first = new Date(f.getFullYear(), f.getMonth(), 1);
+    $("[data-dp-title]", group).textContent = `${BULAN[f.getMonth()]} ${f.getFullYear()}`;
+    const grid = $("[data-dp-grid]", group);
+    grid.replaceChildren();
+    // weeks start on Monday; always 6 rows so the popover keeps its height
+    const start = new Date(first);
+    start.setDate(1 - ((first.getDay() + 6) % 7));
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const iso = this.iso(d);
+      const b = el("button", "dp-day", String(d.getDate()));
+      b.type = "button";
+      b.dataset.iso = iso;
+      b.tabIndex = iso === focus ? 0 : -1;
+      b.setAttribute("aria-label", longDate(iso));
+      if (d.getMonth() !== f.getMonth()) b.classList.add("out");
+      if (d.getDay() === 0) b.classList.add("sun");
+      if (iso === today) b.classList.add("today");
+      if (iso === selected) { b.classList.add("selected"); b.setAttribute("aria-pressed", "true"); }
+      if (iso === focus) b.classList.add("focus");
+      grid.append(b);
+    }
+  },
+};
+
 const PixelSnap = {
   run() {
     const dpr = window.devicePixelRatio || 1;
@@ -1063,12 +1206,74 @@ window.addEventListener("unhandledrejection", (e) => {
   toast({ tone: "fail", title: "Kesalahan di halaman", text: String(e.reason?.message || e.reason), timeout: 8000 });
 });
 
+// ---------------------------------------------------------------------------
+// Login page + logout button
+// ---------------------------------------------------------------------------
+
+function setupLogin() {
+  const form = $("[data-login]");
+  const error = $("[data-login-error]");
+  const submit = $("[data-login-submit]");
+  const pass = $("input[name=password]", form);
+  const showError = (msg) => {
+    $("span", error).textContent = msg;
+    error.hidden = !msg;
+  };
+  $("[data-reveal]", form).addEventListener("click", (e) => {
+    const show = pass.type === "password";
+    pass.type = show ? "text" : "password";
+    e.currentTarget.textContent = show ? "SEMBUNYI" : "LIHAT";
+    e.currentTarget.setAttribute("aria-pressed", String(show));
+  });
+  form.addEventListener("input", () => showError(""));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const user = form.user.value.trim(), password = pass.value;
+    if (!user || !password) {
+      showError("Isi pengguna dan kata sandi.");
+      (user ? pass : form.user).focus();
+      return;
+    }
+    submit.disabled = true;
+    submit.classList.add("busy");
+    try {
+      await api("/api/login", { user, password });
+      const next = new URLSearchParams(location.search).get("next") || "/";
+      location.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+    } catch (err) {
+      showError(err.message);
+      pass.select();
+      submit.disabled = false;
+      submit.classList.remove("busy");
+    }
+  });
+  form.user.focus();
+}
+
+async function setupLogout() {
+  const btn = $("[data-logout]");
+  if (!btn) return;
+  try {
+    const s = await api("/api/session");
+    if (!s.auth) return;
+    btn.hidden = false;
+    btn.title = `Keluar (${s.user})`;
+  } catch { return; }
+  btn.addEventListener("click", async () => {
+    try { await api("/api/logout", {}); } catch {}
+    location.href = "/login/";
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   setupTheme();
+  if (document.body.dataset.page === "login") return setupLogin();
+  setupLogout();
   setupSearch();
   setupScramble();
   Notify.init();
   FolderBrowser.init();
+  DatePicker.init();
   PixelSnap.init();
   const root = $("[data-tool]");
   if (root) Runs.tool = setupTool(root);

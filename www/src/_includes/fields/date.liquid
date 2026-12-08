@@ -1,12 +1,33 @@
+{%- comment -%}
+  Date field with a custom calendar popover (app.js: DatePicker). The hidden input holds the
+  ISO value (yyyy-mm-dd) that is sent to the server; the trigger button only displays it.
+{%- endcomment -%}
 {%- assign presets = "0:Hari ini,-1:Kemarin,-2:2 hari lalu" | split: "," -%}
-<div class="input-group date-group">
-  <span class="input-icon">{% render "icon.liquid", name: "calendar" %}</span>
-  <input id="f-{{ f.name }}" type="date" name="{{ f.name }}"{% if f.required %} required{% endif %}>
+<div class="input-group date-group" data-datepicker>
+  <input type="hidden" name="{{ f.name }}" value="" data-date-value>
+  <button type="button" class="date-trigger" id="f-{{ f.name }}" aria-haspopup="dialog" aria-expanded="false" data-date-trigger>
+    <span class="input-icon">{% render "icon.liquid", name: "calendar" %}</span>
+    <span class="date-text" data-date-text>dd/mm/yyyy</span>
+  </button>
   {%- for p in presets %}
   {%- assign kv = p | split: ":" %}
   {%- capture a %}data-preset="{{ kv[0] }}"{% endcapture %}
   {% render "button.liquid", label: kv[1], attrs: a %}
   {%- endfor %}
   {% render "button.liquid", icon: "close", label: "Kosongkan", hide_label: true, variant: "ghost", title: "Kosongkan", attrs: 'data-preset=""' %}
+
+  <div class="datepicker" role="dialog" aria-label="Pilih tanggal" hidden data-date-pop>
+    <div class="dp-head">
+      <button type="button" class="dp-nav" data-dp-step="-1" title="Bulan sebelumnya" aria-label="Bulan sebelumnya">{% render "icon.liquid", name: "left" %}</button>
+      <button type="button" class="dp-title" data-dp-title title="Ke bulan ini"></button>
+      <button type="button" class="dp-nav" data-dp-step="1" title="Bulan berikutnya" aria-label="Bulan berikutnya">{% render "icon.liquid", name: "right" %}</button>
+    </div>
+    <div class="dp-week" aria-hidden="true"><span>SEN</span><span>SEL</span><span>RAB</span><span>KAM</span><span>JUM</span><span>SAB</span><span>MIN</span></div>
+    <div class="dp-grid" role="grid" data-dp-grid></div>
+    <div class="dp-foot">
+      <button type="button" class="btn sm ghost" data-dp-clear>Kosongkan</button>
+      <button type="button" class="btn sm" data-dp-today>Hari ini</button>
+    </div>
+  </div>
 </div>
 <p class="date-label mono" data-date-label></p>

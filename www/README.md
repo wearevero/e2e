@@ -90,7 +90,21 @@ Conditions (`when`, `showIf`): `name` (filled/checked), `!name`, `name=a|b`, `na
 
 The server listens on `127.0.0.1` only and runs nothing but the commands in `tools.json`. Arguments are passed as a list, never through a shell, select values must match their options, and values starting with `-` are rejected. Requests from other hosts or other web pages are refused.
 
-To open it to the local network, set `HOST=0.0.0.0` and `ALLOW_HOSTS=<ip>:<port>`. Anyone who can reach it can then run these tools on this machine, so do that only on a trusted network.
+To open it to the local network, set `HOST=0.0.0.0` and `ALLOW_HOSTS=<ip>:<port>`. Anyone who can reach it can then run these tools on this machine, so do that only on a trusted network, and turn on the login below.
+
+### Login
+
+The server reads `www/.env` at start (gitignored). Copy `.env.example` and set a password:
+
+```
+E2E_USER=admin
+E2E_PASSWORD=<your password>
+# E2E_SESSION_HOURS=12
+```
+
+With `E2E_PASSWORD` set, every page and API call needs a sign-in at `/login/`. The session is an HttpOnly, SameSite=Strict cookie kept in memory, so restarting the server signs everyone out. After 5 wrong passwords from one address, sign-in is locked for 5 minutes. The log-out button sits at the bottom of the left rail. Without `E2E_PASSWORD` the UI stays open and the server says so at start. Environment variables set in the shell work too and take precedence over `.env`.
+
+`.env` and `server.js` are read only when the server starts. `just dev` (`--dev`) restarts the server automatically when either file changes, and that also stops any running jobs. With `just` / `pnpm start`, restart the server yourself after changing them.
 
 ## Layout
 
@@ -105,6 +119,7 @@ www/
     ├── _data/env.js       build-time platform info
     ├── _includes/         layout, rail, nav, page-head, tile, field, runs, badge, icon, command
     ├── index.liquid       home: all tools + recent runs
+    ├── login.liquid       sign-in page (standalone, no rail)
     ├── tool.liquid        one page per tool (pagination over tools.json)
     └── assets/            app.css, app.js
 ```

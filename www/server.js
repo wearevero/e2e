@@ -11,6 +11,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
@@ -20,9 +21,53 @@ const ROOT = path.resolve(HERE, "..");
 const SITE = path.join(HERE, "_site");
 const TOOLS_FILE = path.join(HERE, "src", "_data", "tools.json");
 
+// --dev: this process only supervises. The real server runs as a child and is
+// restarted whenever server.js or .env changes, so edits there take effect
+// without a manual restart (11ty already rebuilds the pages on its own).
+if (process.argv.includes("--dev") && !process.env.E2E_DEV_CHILD) {
+  const watched = new Set(["server.js", ".env"]);
+  let child = null, restarting = false, timer = null;
+  const start = () => {
+    child = spawn(process.execPath, process.argv.slice(1), {
+      stdio: ["inherit", "inherit", "inherit", "ipc"],
+      env: { ...process.env, E2E_DEV_CHILD: "1" },
+    });
+    child.on("exit", (code) => {
+      child = null;
+      if (restarting) { restarting = false; start(); }
+      else if (code) console.log("server berhenti karena error — simpan server.js/.env untuk mencoba lagi");
+    });
+  };
+  const restart = () => {
+    console.log("\nserver.js / .env berubah -> server dimulai ulang");
+    if (!child) return start();
+    restarting = true;
+    child.send("shutdown");
+  };
+  fs.watch(HERE, (_, file) => {
+    if (!watched.has(String(file))) return;
+    clearTimeout(timer);
+    timer = setTimeout(restart, 200); // editors write in several steps
+  });
+  const stop = () => {
+    if (child) child.send("shutdown");
+    setTimeout(() => process.exit(0), 300);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  start();
+  await new Promise(() => {}); // the child does the work from here
+}
+
+// www/.env (gitignored) holds local settings such as the login password.
+if (fs.existsSync(path.join(HERE, ".env"))) process.loadEnvFile(path.join(HERE, ".env"));
+
 const PORT = Number(process.env.PORT || 4321);
 const HOST = process.env.HOST || "127.0.0.1";
-const ALLOW_HOSTS = (process.env.ALLOW_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+const ALLOW_HOSTS = (process.env.ALLOW_HOSTS || "")
+  .split(",")
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
 const DEV = process.argv.includes("--dev");
 const IS_WIN = process.platform === "win32";
 
@@ -55,7 +100,12 @@ function findBash() {
   const candidates = [];
   for (const dir of (process.env.PATH || "").split(";")) {
     if (dir && fs.existsSync(path.join(dir, "git.exe"))) {
-      for (const rel of ["../bin", "../usr/bin", "../../bin", "../../usr/bin"]) {
+      for (const rel of [
+        "../bin",
+        "../usr/bin",
+        "../../bin",
+        "../../usr/bin",
+      ]) {
         candidates.push(path.join(dir, rel, "bash.exe"));
       }
     }
@@ -81,9 +131,12 @@ function isSet(v) {
 // "name", "!name", "name=a|b", "name!=a|b", "name~value" (array contains)
 function test(cond, values) {
   let m;
-  if ((m = cond.match(/^(\w+)!=(.*)$/))) return !m[2].split("|").includes(String(values[m[1]] ?? ""));
-  if ((m = cond.match(/^(\w+)=(.*)$/))) return m[2].split("|").includes(String(values[m[1]] ?? ""));
-  if ((m = cond.match(/^(\w+)~(.*)$/))) return [].concat(values[m[1]] ?? []).includes(m[2]);
+  if ((m = cond.match(/^(\w+)!=(.*)$/)))
+    return !m[2].split("|").includes(String(values[m[1]] ?? ""));
+  if ((m = cond.match(/^(\w+)=(.*)$/)))
+    return m[2].split("|").includes(String(values[m[1]] ?? ""));
+  if ((m = cond.match(/^(\w+)~(.*)$/)))
+    return [].concat(values[m[1]] ?? []).includes(m[2]);
   if (cond.startsWith("!")) return !isSet(values[cond.slice(1)]);
   return isSet(values[cond]);
 }
@@ -118,7 +171,10 @@ function buildArgs(tool, values) {
     let complete = true;
     for (const a of item.args) {
       const r = expand(a, values, !!item.keepEmpty);
-      if (!r) { complete = false; break; }
+      if (!r) {
+        complete = false;
+        break;
+      }
       parts.push(...r);
     }
     if (complete) out.push(...parts);
@@ -134,7 +190,10 @@ function normalize(tool, raw = {}) {
     if (f.type === "checkbox") v = v === true || v === "true" || v === "on";
     else if (f.type === "multi") {
       const allowed = new Set(f.options.map((o) => o.value));
-      v = [].concat(v ?? []).map(String).filter((x) => allowed.has(x));
+      v = []
+        .concat(v ?? [])
+        .map(String)
+        .filter((x) => allowed.has(x));
     } else {
       v = v == null ? "" : String(v).trim();
       if (f.type === "path") v = v.replace(/^["']+|["']+$/g, "");
@@ -145,14 +204,22 @@ function normalize(tool, raw = {}) {
   const errors = [];
   for (const f of fields) {
     if (f.showIf && !test(f.showIf, values)) {
-      values[f.name] = f.type === "multi" ? [] : f.type === "checkbox" ? false : "";
+      values[f.name] =
+        f.type === "multi" ? [] : f.type === "checkbox" ? false : "";
       continue;
     }
     const v = values[f.name];
     if (f.required && !isSet(v)) errors.push(`${f.label} wajib diisi`);
-    if (f.type === "select" && v !== "" && !f.options.some((o) => o.value === v)) errors.push(`${f.label}: pilihan tidak valid`);
-    if (f.type === "number" && v !== "" && !Number.isFinite(Number(v))) errors.push(`${f.label} harus angka`);
-    if (typeof v === "string" && v.startsWith("-")) errors.push(`${f.label} tidak boleh diawali tanda "-"`);
+    if (
+      f.type === "select" &&
+      v !== "" &&
+      !f.options.some((o) => o.value === v)
+    )
+      errors.push(`${f.label}: pilihan tidak valid`);
+    if (f.type === "number" && v !== "" && !Number.isFinite(Number(v)))
+      errors.push(`${f.label} harus angka`);
+    if (typeof v === "string" && v.startsWith("-"))
+      errors.push(`${f.label} tidak boleh diawali tanda "-"`);
   }
   return { values, errors };
 }
@@ -164,7 +231,11 @@ function quoteArg(a) {
 
 function displayCommand(args) {
   // show venv paths relative to the repo, the rest as typed
-  return args.map((a, i) => quoteArg(i === 0 && a.startsWith(ROOT) ? path.relative(ROOT, a) : a)).join(" ");
+  return args
+    .map((a, i) =>
+      quoteArg(i === 0 && a.startsWith(ROOT) ? path.relative(ROOT, a) : a),
+    )
+    .join(" ");
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +258,8 @@ function emit(job, event) {
 function pushLine(job, kind, text) {
   const line = { k: kind, s: text, t: Date.now() - job.started };
   job.lines.push(line);
-  if (job.lines.length > MAX_LINES) job.lines.splice(0, job.lines.length - MAX_LINES);
+  if (job.lines.length > MAX_LINES)
+    job.lines.splice(0, job.lines.length - MAX_LINES);
   emit(job, { type: "line", ...line });
 }
 
@@ -196,7 +268,9 @@ function finish(job, code) {
   job.code = code;
   job.ended = Date.now();
   job.status = job.stopped ? "stopped" : code === 0 ? "ok" : "fail";
-  console.log(`[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: ${job.status} (kode ${code}, ${((job.ended - job.started) / 1000).toFixed(1)} dtk)`);
+  console.log(
+    `[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: ${job.status} (kode ${code}, ${((job.ended - job.started) / 1000).toFixed(1)} dtk)`,
+  );
   emit(job, { type: "end", job: summary(job) });
   for (const res of job.listeners) res.end();
   job.listeners.clear();
@@ -205,7 +279,8 @@ function finish(job, code) {
 function pipeLines(job, stream, kind) {
   const decoder = new StringDecoder("utf8");
   let buffer = "";
-  const flush = (text) => pushLine(job, kind, text.replace(ANSI, "").split("\r").pop());
+  const flush = (text) =>
+    pushLine(job, kind, text.replace(ANSI, "").split("\r").pop());
   stream.on("data", (chunk) => {
     buffer += decoder.write(chunk);
     const parts = buffer.split(/\r?\n/);
@@ -228,25 +303,53 @@ function startJob(tool, values) {
   const [cmd, ...rest] = args;
   const cwd = path.join(ROOT, tool.cwd || ".");
   const job = {
-    id: String(++seq), tool: tool.id, title: tool.title, link: tool.link || null,
-    command: displayCommand(args), cwd: path.relative(ROOT, cwd) || ".",
-    status: "running", code: null, started: Date.now(), ended: null, stopped: false,
-    lines: [], listeners: new Set(), proc: null,
+    id: String(++seq),
+    tool: tool.id,
+    title: tool.title,
+    link: tool.link || null,
+    command: displayCommand(args),
+    cwd: path.relative(ROOT, cwd) || ".",
+    status: "running",
+    code: null,
+    started: Date.now(),
+    ended: null,
+    stopped: false,
+    lines: [],
+    listeners: new Set(),
+    proc: null,
   };
   jobs.set(job.id, job);
-  console.log(`[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: mulai  ${job.command}`);
+  console.log(
+    `[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: mulai  ${job.command}`,
+  );
   pruneJobs();
   pushLine(job, "cmd", `$ ${job.command}`);
 
   const env = {
     ...process.env,
-    PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1",
-    NO_COLOR: "1", TERM: "dumb", COLUMNS: "110",
+    PYTHONUNBUFFERED: "1",
+    PYTHONIOENCODING: "utf-8",
+    PYTHONUTF8: "1",
+    NO_COLOR: "1",
+    TERM: "dumb",
+    COLUMNS: "110",
   };
-  const proc = spawn(cmd, rest, { cwd, env, windowsHide: true, detached: !IS_WIN, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(cmd, rest, {
+    cwd,
+    env,
+    windowsHide: true,
+    detached: !IS_WIN,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   job.proc = proc;
   proc.on("error", (e) => {
-    pushLine(job, "err", e.code === "ENOENT" ? `tidak ditemukan: ${cmd} (sudah terpasang?)` : `gagal menjalankan: ${e.message}`);
+    pushLine(
+      job,
+      "err",
+      e.code === "ENOENT"
+        ? `tidak ditemukan: ${cmd} (sudah terpasang?)`
+        : `gagal menjalankan: ${e.message}`,
+    );
     finish(job, -1);
   });
   pipeLines(job, proc.stdout, "out");
@@ -258,9 +361,16 @@ function startJob(tool, values) {
 function stopJob(job) {
   if (job.status !== "running" || !job.proc?.pid) return;
   job.stopped = true;
-  if (IS_WIN) spawn("taskkill", ["/pid", String(job.proc.pid), "/T", "/F"], { windowsHide: true });
+  if (IS_WIN)
+    spawn("taskkill", ["/pid", String(job.proc.pid), "/T", "/F"], {
+      windowsHide: true,
+    });
   else {
-    try { process.kill(-job.proc.pid, "SIGTERM"); } catch { job.proc.kill("SIGTERM"); }
+    try {
+      process.kill(-job.proc.pid, "SIGTERM");
+    } catch {
+      job.proc.kill("SIGTERM");
+    }
   }
 }
 
@@ -285,21 +395,38 @@ function shortcuts() {
 }
 
 function listDir(target) {
-  if (!target) return { path: "", parent: null, dirs: [], shortcuts: shortcuts() };
+  if (!target)
+    return { path: "", parent: null, dirs: [], shortcuts: shortcuts() };
   const abs = path.resolve(target);
   const entries = fs.readdirSync(abs, { withFileTypes: true });
   const dirs = entries
-    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !e.name.startsWith("$"))
+    .filter(
+      (e) =>
+        e.isDirectory() && !e.name.startsWith(".") && !e.name.startsWith("$"),
+    )
     .map((e) => ({ name: e.name, path: path.join(abs, e.name) }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, {
+        sensitivity: "base",
+        numeric: true,
+      }),
+    );
   const files = entries.filter((e) => e.isFile()).length;
   const parent = path.dirname(abs) === abs ? "" : path.dirname(abs);
   return { path: abs, parent, dirs, files, shortcuts: shortcuts() };
 }
 
 function reveal(target) {
-  const opener = IS_WIN ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open";
-  spawn(opener, [target], { detached: true, stdio: "ignore", windowsHide: false }).unref();
+  const opener = IS_WIN
+    ? "explorer.exe"
+    : process.platform === "darwin"
+      ? "open"
+      : "xdg-open";
+  spawn(opener, [target], {
+    detached: true,
+    stdio: "ignore",
+    windowsHide: false,
+  }).unref();
 }
 
 // ---------------------------------------------------------------------------
@@ -307,8 +434,14 @@ function reveal(target) {
 // ---------------------------------------------------------------------------
 
 const TYPES = {
-  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2",
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
 };
 
 function send(res, status, body, type = "application/json") {
@@ -324,9 +457,100 @@ function allowed(req) {
   if (req.method !== "GET") {
     const origin = req.headers.origin;
     if (origin && new URL(origin).host.toLowerCase() !== host) return false;
-    if (!(req.headers["content-type"] || "").startsWith("application/json")) return false;
+    if (!(req.headers["content-type"] || "").startsWith("application/json"))
+      return false;
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Login: one account from the environment (E2E_USER / E2E_PASSWORD).
+// Without E2E_PASSWORD the web UI stays open, as before.
+// ---------------------------------------------------------------------------
+
+const AUTH_USER = process.env.E2E_USER || "admin";
+const AUTH_PASSWORD = process.env.E2E_PASSWORD || "";
+const AUTH_ON = AUTH_PASSWORD !== "";
+const SESSION_MS = Number(process.env.E2E_SESSION_HOURS || 12) * 3_600_000;
+const COOKIE = "e2e_session";
+const sessions = new Map(); // token -> { user, expires }
+const failures = new Map(); // ip -> { count, until }
+const MAX_FAILURES = 5;
+const LOCK_MS = 5 * 60_000;
+
+// Comparing hashes keeps the comparison constant-time whatever the input length.
+function same(a, b) {
+  const h = (v) => crypto.createHash("sha256").update(String(v)).digest();
+  return crypto.timingSafeEqual(h(a), h(b));
+}
+
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function session(req) {
+  if (!AUTH_ON) return { user: null };
+  const token = cookies(req)[COOKIE];
+  const s = token && sessions.get(token);
+  if (!s) return null;
+  if (s.expires < Date.now()) {
+    sessions.delete(token);
+    return null;
+  }
+  return s;
+}
+
+function sessionCookie(token, maxAge) {
+  return `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+}
+
+async function login(req, res) {
+  const ip = req.socket.remoteAddress || "?";
+  const f = failures.get(ip);
+  if (f && f.until > Date.now()) {
+    const wait = Math.ceil((f.until - Date.now()) / 60_000);
+    return send(res, 429, { error: `Terlalu banyak percobaan. Coba lagi ${wait} menit lagi.` });
+  }
+  const body = await readJson(req);
+  if (!AUTH_ON) return send(res, 200, { ok: true, auth: false });
+  const userOk = same(String(body.user ?? "").trim(), AUTH_USER);
+  const passOk = same(String(body.password ?? ""), AUTH_PASSWORD);
+  if (!userOk || !passOk) {
+    const count = (f && f.until && f.until <= Date.now() ? 0 : f?.count || 0) + 1; // lock over: start again
+    failures.set(ip, { count, until: count >= MAX_FAILURES ? Date.now() + LOCK_MS : 0 });
+    const left = MAX_FAILURES - count;
+    return send(res, 401, {
+      error: left > 0 ? `Nama pengguna atau kata sandi salah. Sisa ${left} percobaan.` : "Terlalu banyak percobaan. Coba lagi 5 menit lagi.",
+    });
+  }
+  failures.delete(ip);
+  for (const [t, s] of sessions) if (s.expires < Date.now()) sessions.delete(t);
+  const token = crypto.randomBytes(32).toString("base64url");
+  sessions.set(token, { user: AUTH_USER, expires: Date.now() + SESSION_MS });
+  res.setHeader("Set-Cookie", sessionCookie(token, Math.floor(SESSION_MS / 1000)));
+  send(res, 200, { ok: true, user: AUTH_USER });
+}
+
+function logout(req, res) {
+  const token = cookies(req)[COOKIE];
+  if (token) sessions.delete(token);
+  res.setHeader("Set-Cookie", sessionCookie("", 0));
+  send(res, 200, { ok: true });
+}
+
+// Pages and files anyone may load: the login page and what it needs.
+function isPublic(pathname) {
+  return pathname === "/login/" || pathname === "/login/index.html" || pathname.startsWith("/assets/") || pathname === "/favicon.ico";
+}
+
+function redirect(res, location) {
+  res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
+  res.end();
 }
 
 function readJson(req) {
@@ -335,12 +559,21 @@ function readJson(req) {
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > 1_000_000) { reject(Object.assign(new Error("body terlalu besar"), { status: 413 })); req.destroy(); }
-      else chunks.push(c);
+      if (size > 1_000_000) {
+        reject(Object.assign(new Error("body terlalu besar"), { status: 413 }));
+        req.destroy();
+      } else chunks.push(c);
     });
     req.on("end", () => {
-      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); }
-      catch { reject(Object.assign(new Error("JSON tidak valid"), { status: 400 })); }
+      try {
+        resolve(
+          chunks.length
+            ? JSON.parse(Buffer.concat(chunks).toString("utf8"))
+            : {},
+        );
+      } catch {
+        reject(Object.assign(new Error("JSON tidak valid"), { status: 400 }));
+      }
     });
   });
 }
@@ -351,26 +584,43 @@ function serveStatic(req, res, pathname) {
   const file = path.resolve(SITE, "." + rel);
   if (!file.startsWith(SITE)) return send(res, 403, "forbidden", "text/plain");
   let target = file;
-  if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, "index.html");
+  if (fs.existsSync(target) && fs.statSync(target).isDirectory())
+    target = path.join(target, "index.html");
   if (!fs.existsSync(target)) {
     const notFound = path.join(SITE, "404.html");
     return fs.existsSync(notFound)
       ? send(res, 404, fs.readFileSync(notFound), TYPES[".html"])
       : send(res, 404, "not found", "text/plain");
   }
-  send(res, 200, fs.readFileSync(target), TYPES[path.extname(target)] || "application/octet-stream");
+  send(
+    res,
+    200,
+    fs.readFileSync(target),
+    TYPES[path.extname(target)] || "application/octet-stream",
+  );
 }
 
 function stream(req, res, job) {
-  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
-  res.write(`data: ${JSON.stringify({ type: "start", job: summary(job), lines: job.lines })}\n\n`);
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-store",
+    Connection: "keep-alive",
+  });
+  res.write(
+    `data: ${JSON.stringify({ type: "start", job: summary(job), lines: job.lines })}\n\n`,
+  );
   if (job.status !== "running") {
-    res.write(`data: ${JSON.stringify({ type: "end", job: summary(job) })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({ type: "end", job: summary(job) })}\n\n`,
+    );
     return res.end();
   }
   job.listeners.add(res);
   const ping = setInterval(() => res.write(": ping\n\n"), 20000);
-  req.on("close", () => { clearInterval(ping); job.listeners.delete(res); });
+  req.on("close", () => {
+    clearInterval(ping);
+    job.listeners.delete(res);
+  });
 }
 
 async function api(req, res, url) {
@@ -383,36 +633,59 @@ async function api(req, res, url) {
     if (!tool) return send(res, 404, { error: "alat tidak dikenal" });
     const { values, errors } = normalize(tool, body.values);
     const command = displayCommand(buildArgs(tool, values));
-    if (parts[1] === "preview") return send(res, 200, { command, errors, cwd: tool.cwd || "." });
-    if (errors.length) return send(res, 400, { error: errors.join("; "), errors });
-    if (tool.platform && tool.platform !== process.platform) return send(res, 400, { error: `alat ini hanya untuk ${tool.platform}` });
-    const busy = [...jobs.values()].find((j) => j.tool === tool.id && j.status === "running");
-    if (busy) return send(res, 409, { error: "alat ini masih berjalan", id: busy.id });
+    if (parts[1] === "preview")
+      return send(res, 200, { command, errors, cwd: tool.cwd || "." });
+    if (errors.length)
+      return send(res, 400, { error: errors.join("; "), errors });
+    if (tool.platform && tool.platform !== process.platform)
+      return send(res, 400, { error: `alat ini hanya untuk ${tool.platform}` });
+    const busy = [...jobs.values()].find(
+      (j) => j.tool === tool.id && j.status === "running",
+    );
+    if (busy)
+      return send(res, 409, { error: "alat ini masih berjalan", id: busy.id });
     return send(res, 200, summary(startJob(tool, values)));
   }
 
   if (parts[1] === "health") {
-    const running = [...jobs.values()].filter((j) => j.status === "running").length;
-    return send(res, 200, { ok: true, platform: process.platform, uptime: Math.round(process.uptime()), running });
+    const running = [...jobs.values()].filter(
+      (j) => j.status === "running",
+    ).length;
+    return send(res, 200, {
+      ok: true,
+      platform: process.platform,
+      uptime: Math.round(process.uptime()),
+      running,
+    });
   }
 
   if (parts[1] === "jobs") {
-    if (parts.length === 2) return send(res, 200, [...jobs.values()].reverse().map(summary));
+    if (parts.length === 2)
+      return send(res, 200, [...jobs.values()].reverse().map(summary));
     const job = jobs.get(parts[2]);
     if (!job) return send(res, 404, { error: "job tidak ada" });
     if (parts[3] === "stream") return stream(req, res, job);
-    if (parts[3] === "stop" && req.method === "POST") { stopJob(job); return send(res, 200, summary(job)); }
+    if (parts[3] === "stop" && req.method === "POST") {
+      stopJob(job);
+      return send(res, 200, summary(job));
+    }
     return send(res, 200, { ...summary(job), lines: job.lines });
   }
 
   if (parts[1] === "fs") {
-    try { return send(res, 200, listDir(url.searchParams.get("path") || "")); }
-    catch (e) { return send(res, 400, { error: `tidak bisa membuka folder: ${e.code || e.message}` }); }
+    try {
+      return send(res, 200, listDir(url.searchParams.get("path") || ""));
+    } catch (e) {
+      return send(res, 400, {
+        error: `tidak bisa membuka folder: ${e.code || e.message}`,
+      });
+    }
   }
 
   if (parts[1] === "reveal" && req.method === "POST") {
     const { path: target } = await readJson(req);
-    if (!target || !fs.existsSync(target)) return send(res, 404, { error: "folder tidak ada" });
+    if (!target || !fs.existsSync(target))
+      return send(res, 404, { error: "folder tidak ada" });
     reveal(path.resolve(target));
     return send(res, 200, { ok: true });
   }
@@ -423,14 +696,34 @@ async function api(req, res, url) {
 const server = http.createServer(async (req, res) => {
   if (!allowed(req)) return send(res, 403, { error: "ditolak" });
   let url;
-  try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "URL tidak valid" }); }
   try {
-    if (url.pathname.startsWith("/api/")) return await api(req, res, url);
-    if (req.method !== "GET") return send(res, 405, { error: "metode tidak didukung" });
+    url = new URL(req.url, "http://localhost");
+  } catch {
+    return send(res, 400, { error: "URL tidak valid" });
+  }
+  try {
+    const p = url.pathname;
+    if (p === "/api/login" && req.method === "POST") return await login(req, res);
+    if (p === "/api/logout" && req.method === "POST") return logout(req, res);
+    const who = session(req);
+    if (p === "/api/session") return send(res, 200, { auth: AUTH_ON, user: who?.user || null });
+    if (!who && !isPublic(p)) {
+      if (p.startsWith("/api/")) return send(res, 401, { error: "Sesi berakhir. Silakan masuk lagi.", login: true });
+      return redirect(res, `/login/?next=${encodeURIComponent(p + url.search)}`);
+    }
+    if (who && AUTH_ON && (p === "/login/" || p === "/login/index.html")) return redirect(res, "/");
+    if (p.startsWith("/api/")) return await api(req, res, url);
+    if (req.method !== "GET")
+      return send(res, 405, { error: "metode tidak didukung" });
     serveStatic(req, res, url.pathname);
   } catch (e) {
-    if (e.status !== 400 && e.status !== 413) console.error(`[${new Date().toISOString()}] ${req.method} ${url.pathname}:`, e);
-    if (!res.headersSent) send(res, e.status || 500, { error: e.message || "kesalahan server" });
+    if (e.status !== 400 && e.status !== 413)
+      console.error(
+        `[${new Date().toISOString()}] ${req.method} ${url.pathname}:`,
+        e,
+      );
+    if (!res.headersSent)
+      send(res, e.status || 500, { error: e.message || "kesalahan server" });
   }
 });
 
@@ -438,15 +731,26 @@ async function build() {
   process.chdir(HERE);
   fs.rmSync(SITE, { recursive: true, force: true }); // no stale pages from removed tools
   const { Eleventy } = await import("@11ty/eleventy");
-  const eleventy = new Eleventy("src", "_site", { quietMode: true, configPath: "eleventy.config.js" });
+  const eleventy = new Eleventy("src", "_site", {
+    quietMode: true,
+    configPath: "eleventy.config.js",
+  });
   await eleventy.init();
-  if (DEV) await eleventy.watch(); // builds once, then again on every change
+  if (DEV)
+    await eleventy.watch(); // builds once, then again on every change
   else await eleventy.write();
 }
 
 await build();
 server.listen(PORT, HOST, () => {
-  console.log(`e2e web  ->  http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}${DEV ? "   (dev: rebuild otomatis)" : ""}`);
+  console.log(
+    `e2e web  ->  http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}${DEV ? "   (dev: rebuild otomatis)" : ""}`,
+  );
+  console.log(
+    AUTH_ON
+      ? `login     ->  aktif (pengguna: ${AUTH_USER})`
+      : "login     ->  MATI: isi E2E_PASSWORD di www/.env untuk mengunci UI",
+  );
   console.log("Ctrl+C untuk berhenti");
 });
 
@@ -456,3 +760,4 @@ function shutdown() {
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+process.on("message", (m) => m === "shutdown" && shutdown()); // from the --dev supervisor
