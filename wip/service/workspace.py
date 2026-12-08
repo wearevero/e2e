@@ -1,6 +1,6 @@
 """Per-date workspace.
 
-    data/<year>/<MM-bulan>/<YYYY-MM-DD>/
+    data/<YYYY>/<YYYY-MM>/<YYYY-MM-DD>/        e.g. data/2026/2026-12/2026-12-07/
         raw/        filling-YYYY-MM-DD.xlsx, loss-..., komponen-...   (scraped)
         filling/    copy of templates/filling  -> filled, trx file ready to upload
         loss/       copy of templates/loss     -> filled, trx file ready to upload
@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import shutil
 from pathlib import Path
 
@@ -39,8 +40,45 @@ def parse_date(value: str | dt.date | dt.datetime) -> dt.date:
                      "(contoh: 2026-12-04, 04-12-2026, kemarin, hari-ini)")
 
 
+HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+
+
+def label(day: dt.date) -> str:
+    """2026-12-07 -> 'Senin, 7 Desember 2026'."""
+    return f"{HARI[day.weekday()]}, {day.day} {BULAN[day.month - 1].capitalize()} {day.year}"
+
+
+_migrated = False
+
+
+def _migrate_legacy() -> None:
+    """Old layout used data/<YYYY>/<MM-bulan>/ (e.g. "12-desember"), which reads like a day
+    of the month. Move those into data/<YYYY>/<YYYY-MM>/ once."""
+    global _migrated
+    if _migrated:
+        return
+    _migrated = True
+    for old in DATA_DIR.glob("*/*"):
+        m = re.fullmatch(r"(\d{2})-([a-z]+)", old.name)
+        if not (old.is_dir() and m and old.parent.name.isdigit()):
+            continue
+        new = old.parent / f"{old.parent.name}-{m.group(1)}"
+        try:
+            if not new.exists():
+                old.rename(new)
+                continue
+            for child in old.iterdir():
+                if not (new / child.name).exists():
+                    shutil.move(str(child), new / child.name)
+            if not any(old.iterdir()):
+                old.rmdir()
+        except OSError as e:  # e.g. a file is open in Excel: try again next run
+            print(f"(gagal memindah {old} -> {new}: {e})", flush=True)
+
+
 def day_dir(day: dt.date) -> Path:
-    return DATA_DIR / f"{day:%Y}" / f"{day:%m}-{BULAN[day.month - 1]}" / f"{day:%Y-%m-%d}"
+    _migrate_legacy()
+    return DATA_DIR / f"{day:%Y}" / f"{day:%Y-%m}" / f"{day:%Y-%m-%d}"
 
 
 def raw_file(report: str, day: dt.date) -> Path:
@@ -61,6 +99,7 @@ def prepare(day: dt.date) -> Path:
 
 
 def latest_day() -> dt.date | None:
+    _migrate_legacy()
     days = []
     for path in DATA_DIR.glob("*/*/*"):
         try:

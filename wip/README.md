@@ -45,7 +45,7 @@ A failed or empty report does not stop the others; failures are listed at the en
 ## Output
 
 ```
-data/2026/12-desember/2026-12-04/
+data/2026/2026-12/2026-12-04/
 ├── raw/       filling-2026-12-04.xlsx, loss-…, komponen-…    scraped
 ├── filling/   data-in-filling-tem.xlsx, trx-in-filling-tem.xls   ← upload
 ├── loss/      data-out-loss.xlsx,       trx-out-loss.xls         ← upload

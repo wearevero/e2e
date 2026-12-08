@@ -7,7 +7,7 @@
 #   just loss 2026-12-04        tarik + proses loss saja
 #   just proses 2026-12-04      proses ulang tanpa tarik
 #
-# Hasil: data/<tahun>/<MM-bulan>/<YYYY-MM-DD>/
+# Hasil: data/<YYYY>/<YYYY-MM>/<YYYY-MM-DD>/
 
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 

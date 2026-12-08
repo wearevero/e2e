@@ -65,7 +65,7 @@ def _scrape(day: dt.date, names: list[str]) -> tuple[list[str], list[str]]:
 
 def _status(day: dt.date) -> None:
     root = workspace.day_dir(day)
-    _title(f"STATUS {day:%Y-%m-%d}")
+    _title(f"STATUS {day:%Y-%m-%d} ({workspace.label(day)})")
     print(root)
     if not root.is_dir():
         print("  (folder belum ada)")

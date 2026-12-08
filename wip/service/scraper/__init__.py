@@ -1,4 +1,4 @@
-"""Pull raw reports from the WIP system into data/<year>/<MM-bulan>/<date>/raw/."""
+"""Pull raw reports from the WIP system into data/<YYYY>/<YYYY-MM>/<YYYY-MM-DD>/raw/."""
 
 from __future__ import annotations
 
