@@ -1,13 +1,13 @@
 # image
 
-Image and file utilities in one package (`imgtools`) with a single entry point. Runs on Windows, Linux and macOS.
+Image and file utilities in one package (`src/`) with a single entry point. Runs on Windows, Linux and macOS.
 
-| Command | What it does |
-|---|---|
-| `compare` | Find files that are new within a date/time range, and optionally copy them elsewhere |
-| `compress` | Convert images to WebP and report the size saved |
-| `resize` | Resize by scale, width, height, or both |
-| `rename` | Copy files to another folder with numbered names, e.g. `Comp_01.png` |
+| Command    | What it does                                                                         |
+| ---------- | ------------------------------------------------------------------------------------ |
+| `compare`  | Find files that are new within a date/time range, and optionally copy them elsewhere |
+| `compress` | Convert images to WebP and report the size saved                                     |
+| `resize`   | Resize by scale, width, height, or both                                              |
+| `rename`   | Copy files to another folder with numbered names, e.g. `Comp_01.png`                 |
 
 Supported image formats: jpg, jpeg, png, bmp, tif, tiff, webp. `compare` and `rename` work with any file type. Source files are never modified, and output folders are created if missing.
 
@@ -47,16 +47,16 @@ Relative paths resolve from the folder you run `just` in. Without `just`, use `p
 
 ### `compare` time formats
 
-| Input | Meaning |
-|---|---|
-| `hari-ini`, `kemarin`, `minggu-ini`, `bulan-ini`, `tahun-ini` | current period |
-| `2026` | whole year |
-| `2026-12` / `12-2026` | whole month |
-| `2026-12-08` / `08-12-2026` | whole day (`-`, `/` or `.` separators) |
-| `"08-12-2026 14"` | one hour (14:00–14:59) |
-| `"08-12-2026 14:30"` | one minute |
-| `14:30` | today at 14:30 |
-| `30m`, `3j`, `2h` | last 30 minutes / 3 hours / 2 days |
+| Input                                                         | Meaning                                |
+| ------------------------------------------------------------- | -------------------------------------- |
+| `hari-ini`, `kemarin`, `minggu-ini`, `bulan-ini`, `tahun-ini` | current period                         |
+| `2026`                                                        | whole year                             |
+| `2026-12` / `12-2026`                                         | whole month                            |
+| `2026-12-08` / `08-12-2026`                                   | whole day (`-`, `/` or `.` separators) |
+| `"08-12-2026 14"`                                             | one hour (14:00–14:59)                 |
+| `"08-12-2026 14:30"`                                          | one minute                             |
+| `14:30`                                                       | today at 14:30                         |
+| `30m`, `3j`, `2h`                                             | last 30 minutes / 3 hours / 2 days     |
 
 `--sampai` includes its whole period: `--sampai 2026-12` means up to 31 December 23:59:59. Omitting `--sampai` means up to now.
 
@@ -69,7 +69,7 @@ image/
 ├── Justfile           recipes (just)
 ├── img.py             launcher, works without installing the package
 ├── requirements.txt   Pillow
-└── imgtools/
+└── src/
     ├── cli.py         argument parsing and the interactive menu
     ├── prompt.py      terminal questions and remembered folders
     ├── common.py      shared helpers
