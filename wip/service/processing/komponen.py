@@ -98,7 +98,7 @@ def run(day: dt.date | None = None, raw: Path | None = None,
     invoices = dict(invoices or {})
 
     with excel_app() as xl:
-        wb = open_workbook(xl, folder / PROCESS_FILE)
+        wb = open_workbook(xl, folder / PROCESS_FILE, NAME)
         xl.Calculation = XL_CALC_MANUAL
         for ws in wb.Worksheets:
             show_all(ws)
@@ -149,7 +149,8 @@ def run(day: dt.date | None = None, raw: Path | None = None,
             inv = invoices[key] or None
             for i in hit:
                 up[i][inv_col - 1] = inv
-                ws.Cells(UP_FIRST_ROW + i, inv_col).Value = inv
+            # one write for the whole column instead of one COM call per row
+            write(ws, UP_FIRST_ROW, inv_col, [[r[inv_col - 1]] for r in up])
             log(NAME, f"{label}: {len(hit)} baris, invoice {inv or '(kosong)'}")
         wb.Save()
         wb.Close(False)
@@ -177,7 +178,7 @@ def run(day: dt.date | None = None, raw: Path | None = None,
 
         if not head:
             raise ProcessError(f"tidak ada baris valid di {UP_SHEET}")
-        wb = open_workbook(xl, folder / TRX_FILE)
+        wb = open_workbook(xl, folder / TRX_FILE, NAME)
         ws = wb.Worksheets(TRX_SHEET)
         show_all(ws)
         ws.Columns(TRX_GREEN).Hidden = False

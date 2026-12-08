@@ -5,10 +5,14 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import os
+import threading
+import time
 from pathlib import Path
 from typing import Iterator
 
 import openpyxl
+import pythoncom
 import win32com.client as win32
 
 from .workspace import parse_date
@@ -22,8 +26,74 @@ class ProcessError(Exception):
     """A processing step cannot continue (shown to the user, no traceback)."""
 
 
-def log(name: str, msg: str) -> None:
-    print(f"[{name}] {msg}", flush=True)
+# How long to wait for a file someone has open in Excel before giving up (seconds).
+LOCK_WAIT = int(os.getenv("WIP_LOCK_WAIT", "300"))
+
+# Excel answers "busy" / "call rejected" while it is still starting or recalculating.
+_TRANSIENT_HRESULTS = {-2147418111, -2147417846, -2146777998}
+
+_out = threading.local()
+
+
+def log(name: str, msg: str, now: bool = False) -> None:
+    """Print a processing line. Inside buffered() (background processing) lines are kept and
+    printed together later; now=True always prints at once (e.g. "close this file")."""
+    lines = getattr(_out, "lines", None)
+    if lines is not None and not now:
+        lines.append(f"[{name}] {msg}")
+    else:
+        print(f"[{name}] {msg}", flush=True)
+
+
+@contextlib.contextmanager
+def buffered() -> Iterator[list[str]]:
+    """Collect this thread's log() lines instead of printing them."""
+    _out.lines = []
+    try:
+        yield _out.lines
+    finally:
+        _out.lines = None
+
+
+def is_transient(error: BaseException) -> bool:
+    """Excel was busy for a moment: worth trying the same step again."""
+    hr = getattr(error, "hresult", None)
+    if hr is None and error.args and isinstance(error.args[0], int):
+        hr = error.args[0]
+    text = str(error).lower()
+    return hr in _TRANSIENT_HRESULTS or "call was rejected" in text or "is busy" in text
+
+
+def is_locked(path: Path) -> bool:
+    """True when another program (usually Excel) has the file open for writing."""
+    if not path.exists():
+        return False
+    try:
+        with open(path, "r+b"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def wait_unlocked(path: Path, name: str = "file", timeout: int | None = None) -> None:
+    """If the file is open in Excel, ask to close it and wait, then carry on from here."""
+    if not is_locked(path):
+        return
+    timeout = LOCK_WAIT if timeout is None else timeout
+    log(name, f"MENUNGGU: {path.name} sedang dibuka di program lain (Excel?). "
+              f"Tutup file itu, proses lanjut otomatis. ({path})", now=True)
+    started = last = time.monotonic()
+    while is_locked(path):
+        waited = time.monotonic() - started
+        if waited > timeout:
+            raise ProcessError(f"file masih dibuka setelah {timeout} dtk, tutup dulu lalu ulangi: {path}")
+        if time.monotonic() - last >= 15:
+            log(name, f"masih menunggu {path.name} ditutup... ({int(waited)} dtk, maks {timeout})", now=True)
+            last = time.monotonic()
+        time.sleep(1)
+    log(name, f"{path.name} sudah ditutup, lanjut", now=True)
 
 
 def read_raw(path: Path, first_col: int, last_col: int, barcode_col: int,
@@ -50,8 +120,8 @@ def read_raw(path: Path, first_col: int, last_col: int, barcode_col: int,
             return rows, None
         raise ProcessError(f"kolom tanggal kosong di file mentah: {path}")
     if len(dates) > 1:
-        print(f"  PERINGATAN: {len(dates)} tanggal berbeda di {path.name}: "
-              f"{sorted(d.isoformat() for d in dates)} -> dipakai yang terakhir", flush=True)
+        log(path.stem.split("-")[0], f"PERINGATAN: {len(dates)} tanggal berbeda di {path.name}: "
+                                     f"{sorted(d.isoformat() for d in dates)} -> dipakai yang terakhir")
     return rows, max(dates)
 
 
@@ -97,15 +167,18 @@ def is_error(v) -> bool:
     return isinstance(v, int) and v < -2146826000
 
 
-def open_workbook(xl, path: Path):
-    """Open a workbook to fill and save in place."""
+def open_workbook(xl, path: Path, name: str = "excel"):
+    """Open a workbook to fill and save in place. When it is open in Excel elsewhere, wait for
+    it to be closed (see wait_unlocked) instead of failing the whole run."""
     if not path.exists():
         raise ProcessError(f"template tidak ditemukan: {path}")
-    wb = xl.Workbooks.Open(str(path), UpdateLinks=0, ReadOnly=False)
-    if wb.ReadOnly:
-        wb.Close(False)
-        raise ProcessError(f"file sedang dibuka di Excel, tutup dulu: {path}")
-    return wb
+    for attempt in range(2):
+        wait_unlocked(path, name)
+        wb = xl.Workbooks.Open(str(path), UpdateLinks=0, ReadOnly=False)
+        if not wb.ReadOnly:
+            return wb
+        wb.Close(False)          # opened in the split second between the check and Open
+    raise ProcessError(f"file sedang dibuka di Excel, tutup dulu: {path}")
 
 
 def write_trx_rows(ws, first_row: int, head: list[list], block_col: int, blocks: list[list]) -> None:
@@ -122,7 +195,9 @@ def write_trx_rows(ws, first_row: int, head: list[list], block_col: int, blocks:
 
 @contextlib.contextmanager
 def excel_app() -> Iterator:
-    """Hidden Excel instance; every workbook is closed unsaved and Excel quits at the end."""
+    """Hidden Excel instance; every workbook is closed unsaved and Excel quits at the end.
+    Safe to use from a worker thread (each thread gets its own Excel process)."""
+    pythoncom.CoInitialize()
     xl = win32.DispatchEx("Excel.Application")
     xl.Visible = False
     xl.DisplayAlerts = False
@@ -140,3 +215,5 @@ def excel_app() -> Iterator:
         except Exception:
             pass
         xl.Quit()
+        del xl
+        pythoncom.CoUninitialize()

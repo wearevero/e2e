@@ -42,6 +42,14 @@ Komponen asks for two invoice numbers in the terminal. Pass them to skip the pro
 
 A failed or empty report does not stop the others; failures are listed at the end and the exit code is non-zero.
 
+### Speed and recovery
+
+- **Fast scraping** (default): pages are fetched 4 at a time inside the logged-in Chrome instead of being opened one by one. The first page with data is checked against the classic reader; on any mismatch it falls back to classic by itself. `--klasik` forces the old one-page-at-a-time mode.
+- **Pipelined processing** (`run`): each report is processed in its own Excel as soon as its raw file is saved, while the next report is still being scraped. Komponen waits until scraping is done when it has to ask for invoices in the terminal.
+- **Open files do not fail the run.** Before starting, `run`/`tarik`/`proses` check every file they will write; if one is open in Excel it says which and waits until you close it (max `WIP_LOCK_WAIT` seconds, default 300), then continues from that step. A busy Excel (COM "call rejected") is retried twice.
+- **Redo only what failed.** At the end a failed run prints the exact command, e.g. `wip proses 2026-12-07 komponen` or `wip run 2026-12-07 loss --lanjut`. `--lanjut` keeps raw files that already exist and only scrapes the missing ones (web: tick *Lanjutkan*).
+- Chrome crashes are recovered by reopening the browser (max 2× per run); a half-read report is never saved.
+
 ## Output
 
 ```

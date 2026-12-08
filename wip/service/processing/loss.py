@@ -54,7 +54,7 @@ def run(day: dt.date | None = None, raw: Path | None = None) -> Path:
     log(NAME, f"{raw.name}: {n} baris, tanggal {data_day:%d-%m-%Y}")
 
     with excel_app() as xl:
-        wb = open_workbook(xl, folder / PROCESS_FILE)
+        wb = open_workbook(xl, folder / PROCESS_FILE, NAME)
         xl.Calculation = XL_CALC_MANUAL          # fast while pasting
         for ws in wb.Worksheets:
             show_all(ws)
@@ -117,7 +117,7 @@ def run(day: dt.date | None = None, raw: Path | None = None) -> Path:
         wb.Close(False)
 
         # 5. TRX OUT
-        wb = open_workbook(xl, folder / TRX_FILE)
+        wb = open_workbook(xl, folder / TRX_FILE, NAME)
         ws = wb.Worksheets(TRX_SHEET)
         show_all(ws)
         kode_jenis = ws.Cells(TRX_FIRST_ROW, 2).Value or 2

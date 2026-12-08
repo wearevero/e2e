@@ -32,5 +32,7 @@ def save_rows(rows: list[list[str]], filename: Path, numeric_from_col: int = 1) 
                 cell.number_format = _number_format(text)
 
     filename.parent.mkdir(parents=True, exist_ok=True)
+    from ..excel import wait_unlocked          # lazy: keeps pywin32 out of plain imports
+    wait_unlocked(filename, filename.stem.split("-")[0])
     wb.save(filename)
     return ws.max_row

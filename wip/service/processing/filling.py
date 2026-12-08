@@ -64,7 +64,7 @@ def run(day: dt.date | None = None, raw: Path | None = None) -> Path:
     log(NAME, f"{raw.name}: {n} baris, tanggal {data_day:%d-%m-%Y}")
 
     with excel_app() as xl:
-        wb = open_workbook(xl, folder / PROCESS_FILE)
+        wb = open_workbook(xl, folder / PROCESS_FILE, NAME)
         ws_data, ws_in = wb.Worksheets(DATA_SHEET), wb.Worksheets(IN_SHEET)
         show_all(ws_data)
         show_all(ws_in)
@@ -87,7 +87,7 @@ def run(day: dt.date | None = None, raw: Path | None = None) -> Path:
         wb.Save()
         wb.Close(False)
 
-        wb = open_workbook(xl, folder / TRX_FILE)
+        wb = open_workbook(xl, folder / TRX_FILE, NAME)
         ws = wb.Worksheets(TRX_SHEET)
         show_all(ws)
         nodok = _doc_number(ws.Cells(TRX_FIRST_ROW, TRX_NODOK_COL).Value, yymmdd, "WPIT")
