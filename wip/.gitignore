@@ -1,4 +1,22 @@
-__pycache__/
-data/
+# secrets (login sistem) - never commit
 .env
-debug.log
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+
+# hasil kerja harian (data produksi)
+data/
+
+# chromedriver, diunduh otomatis (`just driver`)
+drivers/
+
+# log & file sementara
+*.log
+~$*
+Thumbs.db
+desktop.ini

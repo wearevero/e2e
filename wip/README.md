@@ -1,73 +1,79 @@
-## Routine/WIP
+# wip
 
-A lightweight scraper that automates extracting table data from local or remote HTML pages, and dumps it into nicely formatted `.xlsx` files. No more copy-pasting from a browser tab all afternoon.
+Scrapes the daily WIP reports (filling, loss, komponen) from the WIP system and turns them into TRX files ready to upload. One command, end to end.
 
-### Source
-
-All main script files live in the `src` directory — `filling.py`, `komponen.py`, and `loss.py`. Each one scrapes a different report, but they all follow the same flow: log in, hit a bunch of generated URLs, scrape the table, save to Excel. Feel free to poke around or tweak them for your own report.
-
-### Driver
-
-You'll need a ChromeDriver build that matches your installed Chrome version, or Selenium will refuse to talk to it. Grab a compatible version here:
-
-- [Chrome for Testing on GitHub](https://github.com/GoogleChromeLabs/chrome-for-testing)
-- [Chrome for Testing website](https://googlechromelabs.github.io/chrome-for-testing/)
-
-Once downloaded, point `CHROMEDRIVER_PATH` in your `.env` at the `.exe`.
-
-Or let the script do it for you:
-
-```bash
-just update-driver                       # match the installed Chrome
-just update-driver --latest              # newest Stable driver
-just update-driver --version 157.0.8103.78
-just update-driver --force               # re-download even if up to date
+```powershell
+just run kemarin
 ```
 
-It reads your Chrome version from the registry, finds the matching build on Chrome for Testing (exact version → newest patch of the same build → newest of the same major), downloads it into `driver/<version>/`, and updates `CHROMEDRIVER_PATH` in `.env`. Old driver folders are kept so you can switch back.
+## Requirements
 
-`just run` does this automatically: it first runs `just check-driver`, which prints the Chrome and driver versions. If they match (or the driver is already the closest build Chrome for Testing has), the run continues. If not, it switches to a matching folder already in `driver/` or downloads one, updates `CHROMEDRIVER_PATH`, and then continues. If the update fails but the major version still matches, it warns and continues; otherwise the run stops.
+Windows, Microsoft Excel (the templates' formulas do the calculation), Google Chrome. Python and `just` are installed by setup.
 
-### Data
+## Setup
 
-Generated files aren't hardcoded to a folder anymore — where they land is controlled entirely by the `OUTPUT_DIR` variable in your `.env`. If it's not set, the scripts fall back to a sane default, but you'll almost certainly want to set your own path so files end up somewhere you actually check.
-
-### Usage
-
-1. Clone the repository.
-2. Copy the example env file and fill it in:
-
-```bash
-   cp .env.example .env
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
-3. Install dependencies:
+Setup installs Python and `just` (winget) if missing, creates `.venv`, installs the `wip` command, asks once for `WEB_URL`, `EMAIL` and `PASSWORD` and stores them in `.env`, and downloads the chromedriver that matches Chrome. Safe to re-run: `just setup`.
 
-```bash
-   pip install -r requirements.txt
+## Usage
+
+`date`: `2026-12-04`, `04-12-2026`, `kemarin` (yesterday), `hari-ini` (today). Empty = today.
+`report`: `filling`, `loss`, `komponen`. Empty = all.
+
+| Command | Does |
+|---|---|
+| `just run [date] [report…]` | scrape + process into TRX files |
+| `just filling [date]` | scrape + process filling only |
+| `just loss [date]` | scrape + process loss only |
+| `just komponen [date]` | scrape komponen only (no processing yet) |
+| `just tarik [date] [report…]` | scrape only |
+| `just proses [date] [report…]` | process existing raw data again (empty date = latest) |
+| `just status [date]` | list the files of a date |
+| `just driver [--latest]` | check / update chromedriver |
+| `just open` | open the `data` folder |
+| `just setup` | install or repair |
+
+Without `just`: `.venv\Scripts\wip.exe run kemarin` (`wip --help`).
+
+A failed or empty report does not stop the others; failures are listed at the end and the exit code is non-zero.
+
+## Output
+
+```
+data/2026/12-desember/2026-12-04/
+├── raw/       filling-2026-12-04.xlsx, loss-…, komponen-…    scraped
+├── filling/   data-in-filling-tem.xlsx, trx-in-filling-tem.xls   ← upload
+├── loss/      data-out-loss.xlsx,       trx-out-loss.xls         ← upload
+└── part/      template copy, not processed yet
 ```
 
-4. Open `.env` and configure the following:
-   | Variable | What it's for |
-   |---------------------|--------------------------------------------------------------|
-   | `WEB_URL` | Base URL of the site you're scraping |
-   | `EMAIL` | Login email/username |
-   | `PASSWORD` | Login password |
-   | `CHROMEDRIVER_PATH` | Path to your ChromeDriver executable |
-   | `OUTPUT_DIR` | Where the generated `.xlsx` files should be saved |
-   On Windows, wrap paths in quotes if they contain spaces or backslashes, e.g.:
+Every date folder gets a copy of `templates/`; the originals are never modified. Processing can be re-run at any time — close the Excel files first.
 
-```dotenv
-   CHROMEDRIVER_PATH="driver\151.0.7922.76\chromedriver.exe"
-   OUTPUT_DIR="D:\Work\CORE\WIP\KRIDO\WIP TEMPLATE"
+### What processing does
+
+- **filling** — pastes raw rows into `DATA`, lets Excel calculate `IN FILLING TEM`, takes every row with a barcode, and writes the TRX IN file: date, barcode, `WPIT-YYMMDD-SEG2`, `PFO-YYMMDD-SEG2`, QTY 2…KET 6 into *Trx IN Berat Metal*…*Ket 6*.
+- **loss** — pastes raw rows into `DATA`, de-duplicates `ID 1` into `REMOVE DUPLIKAT` and `TRANSACTION`, sets the date on the four `UPLOAD` sheets, takes every row whose `TOTAL` is not 0, and writes the TRX OUT file with QTY 2…KET 6 in *Trx Out Berat Metal*…*Ket 6*.
+
+## Project layout
+
+```
+src/wip/
+├── cli.py            `wip` command
+├── config.py         paths and .env
+├── workspace.py      per-date folders
+├── excel.py          Excel (COM) helpers
+├── scraper/          login, table scraping, chromedriver updater
+│   └── reports.py    reports and their sections
+└── processing/       filling.py, loss.py — column positions at the top of each file
+templates/            original Excel templates
+scripts/setup.ps1     machine setup
 ```
 
-5. Run whichever scraper you need:
+To add a processor: create `src/wip/processing/<name>.py` with `NAME` and `run(day, raw)`, then register it in `processing/__init__.py`.
 
-```bash
-   python src/filling.py
-   python src/loss.py
-   python src/komponen.py
-```
+## Security
 
-Each script will prompt for a date (defaults to today if you just hit enter), then leave the browser open at the end so you can eyeball the results before closing it yourself.
+`.env` (login), `data/` (production data), `drivers/`, `.venv/` and logs are gitignored. Credentials are read only from `.env`; never put them in code.

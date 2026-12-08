@@ -1,33 +1,58 @@
-install:
-    pip install -r requirements.txt
+# WIP Automation — `just` untuk daftar perintah
+#
+# tanggal: 2026-12-04 | 04-12-2026 | kemarin | hari-ini   (kosong = hari ini)
+# jenis  : filling | loss | komponen                       (kosong = semua)
+#
+#   just run kemarin            tarik semua + proses -> file TRX siap upload
+#   just loss 2026-12-04        tarik + proses loss saja
+#   just proses 2026-12-04      proses ulang tanpa tarik
+#
+# Hasil: data/<tahun>/<MM-bulan>/<YYYY-MM-DD>/
 
-run:
-    @just check-driver
-    @just filling
-    @just loss
-    @just komponen
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-filling:
-    python src/filling.py
+wip := "& '" + justfile_directory() / ".venv/Scripts/wip.exe" + "'"
 
-loss:
-    python src/loss.py
+# daftar perintah
+default:
+    @just --list --unsorted
 
-komponen:
-    python src/komponen.py
+# tarik semua + proses jadi file TRX
+run tanggal="" *jenis:
+    {{wip}} run {{tanggal}} {{jenis}}
 
-# Download the chromedriver matching the installed Chrome from
-# Chrome for Testing into driver/<version>/ and point CHROMEDRIVER_PATH
-# in .env at it.
-# Example: just update-driver
-#          just update-driver --latest
-#          just update-driver --version 157.0.8103.78
-#          just update-driver --force
-update-driver *flags:
-    python src/update_driver.py {{flags}}
+# tarik + proses filling saja
+filling tanggal="":
+    {{wip}} run {{tanggal}} filling
 
-# Compare the installed Chrome with the current chromedriver. Continues
-# when they match; otherwise downloads/switches to the matching driver
-# and updates CHROMEDRIVER_PATH in .env. Runs first in `just run`.
-check-driver:
-    python src/update_driver.py --check
+# tarik + proses loss saja
+loss tanggal="":
+    {{wip}} run {{tanggal}} loss
+
+# tarik komponen saja
+komponen tanggal="":
+    {{wip}} tarik {{tanggal}} komponen
+
+# hanya tarik data mentah
+tarik tanggal="" *jenis:
+    {{wip}} tarik {{tanggal}} {{jenis}}
+
+# hanya proses data mentah yang sudah ada (kosong = folder terbaru)
+proses tanggal="" *jenis:
+    {{wip}} proses {{tanggal}} {{jenis}}
+
+# isi folder tanggal (kosong = terbaru)
+status tanggal="":
+    {{wip}} status {{tanggal}}
+
+# buka folder data
+open:
+    -explorer.exe data
+
+# cek / update chromedriver (contoh: just driver --latest)
+driver *flags:
+    {{wip}} driver {{flags}}
+
+# install / perbaiki: python, venv, library, .env, chromedriver
+setup:
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1

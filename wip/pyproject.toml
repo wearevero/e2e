@@ -1,0 +1,23 @@
+[project]
+name = "wip-automation"
+version = "1.0.0"
+description = "Scrape WIP reports and turn them into upload-ready TRX files"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "openpyxl",
+    "python-dotenv",
+    "pywin32",
+    "rich",
+    "selenium",
+]
+
+[project.scripts]
+wip = "wip.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

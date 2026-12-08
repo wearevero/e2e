@@ -1,15 +1,29 @@
 # wip-ts
 
-To install dependencies:
+TypeScript port of the WIP scraper: logs in to the WIP system, scrapes the filling, komponen and loss reports, and saves each to `<report>-YYYY-MM-DD.xlsx`. Scraping only — for the full pipeline to TRX files use [`../wip`](../wip/).
+
+Uses `puppeteer-core` with the installed Chrome (no chromedriver).
+
+## Setup
 
 ```bash
-bun install
+npm install            # or: bun install / pnpm install
+cp env.example .env    # set WEB_URL, EMAIL, PASSWORD, CHROME_PATH, OUTPUT_DIR
 ```
 
-To run:
+| Variable | Meaning |
+|---|---|
+| `WEB_URL`, `EMAIL`, `PASSWORD` | WIP system login |
+| `CHROME_PATH` | Path to `chrome.exe` |
+| `OUTPUT_DIR` | Where the `.xlsx` files are written |
+| `HEADLESS` | `true` = no browser window (default) |
+| `CONCURRENCY` | Pages scraped in parallel (default 3) |
+
+## Usage
 
 ```bash
-bun run 
+just run 2026-12-04       # all reports
+just loss 2026-12-04      # one report: filling | komponen | loss
 ```
 
-This project was created using `bun init` in bun v1.3.13. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+Without a date you are prompted for one. Without `just`: `npx tsx src/index.ts loss 2026-12-04`.
