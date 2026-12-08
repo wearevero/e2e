@@ -1,0 +1,12 @@
+{%- assign presets = "0:Hari ini,-1:Kemarin,-2:2 hari lalu" | split: "," -%}
+<div class="input-group date-group">
+  <span class="input-icon">{% render "icon.liquid", name: "calendar" %}</span>
+  <input id="f-{{ f.name }}" type="date" name="{{ f.name }}"{% if f.required %} required{% endif %}>
+  {%- for p in presets %}
+  {%- assign kv = p | split: ":" %}
+  {%- capture a %}data-preset="{{ kv[0] }}"{% endcapture %}
+  {% render "button.liquid", label: kv[1], attrs: a %}
+  {%- endfor %}
+  {% render "button.liquid", icon: "close", label: "Kosongkan", hide_label: true, variant: "ghost", title: "Kosongkan", attrs: 'data-preset=""' %}
+</div>
+<p class="date-label mono" data-date-label></p>

@@ -18,7 +18,7 @@
   </div>
   <div class="tile-bar">
     <span class="tile-title" data-scramble>{{ t.title | upcase }}</span>
-    <i class="dot" aria-hidden="true"></i>
-    {% render "icon.liquid", name: "arrow", size: 14 %}
+    <i class="last" data-last aria-hidden="true"></i><i class="dot" aria-hidden="true"></i>
+    {% render "icon.liquid", name: "arrow" %}
   </div>
 </a>

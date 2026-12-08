@@ -1,0 +1,7 @@
+<div class="input-group">
+  <span class="input-icon">{% render "icon.liquid", name: "folder" %}</span>
+  <input id="f-{{ f.name }}" type="text" name="{{ f.name }}" spellcheck="false" autocomplete="off"
+         placeholder="{{ f.placeholder | default: 'Tempel path folder, atau klik Pilih…' }}"
+         {%- if f.help %} aria-describedby="h-{{ f.name }}"{% endif %}{% if f.required %} required{% endif %}>
+  {% render "button.liquid", icon: "folder-open", label: "Pilih", attrs: "data-browse" %}
+</div>

@@ -1,28 +1,48 @@
-{%- comment -%} Usage: {% render "icon.liquid", name: "folder", size: 16 %} — stroke icons, 24px grid {%- endcomment -%}
+{%- comment -%}
+  Pixel-grid icons: 16×16 viewBox, filled shapes on whole-pixel coordinates, so they render
+  sharp at 16px (and 32px). Usage: {% render "icon.liquid", name: "folder" %}  · size: 16 | 32
+{%- endcomment -%}
 {%- assign s = size | default: 16 -%}
-<svg class="ico ico-{{ name }}" width="{{ s }}" height="{{ s }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+<svg class="ico ico-{{ name }}" width="{{ s }}" height="{{ s }}" viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" aria-hidden="true" focusable="false">
 {%- case name -%}
-{%- when "factory" -%}<path d="M3 21V10l6 4V10l6 4V4h6v17z"/><path d="M7 17h2M12 17h2M17 17h1"/>
-{%- when "image" -%}<rect x="3" y="4" width="18" height="16"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>
-{%- when "archive" -%}<rect x="3" y="4" width="18" height="5"/><path d="M5 9v11h14V9M10 13h4"/>
-{%- when "receipt" -%}<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>
-{%- when "home" -%}<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>
-{%- when "search" -%}<circle cx="11" cy="11" r="7"/><path d="m21 21-5-5"/>
-{%- when "arrow" -%}<path d="M7 17 17 7M8 7h9v9"/>
-{%- when "left" -%}<path d="M19 12H5M11 6l-6 6 6 6"/>
-{%- when "right" -%}<path d="M5 12h14M13 6l6 6-6 6"/>
-{%- when "folder" -%}<path d="M3 5h7l2 3h9v11H3z"/>
-{%- when "up" -%}<path d="M12 19V5M6 11l6-6 6 6"/>
-{%- when "play" -%}<path d="M7 4v16l13-8z" fill="currentColor"/>
-{%- when "stop" -%}<rect x="6" y="6" width="12" height="12" fill="currentColor"/>
-{%- when "copy" -%}<rect x="8" y="8" width="13" height="13"/><path d="M16 8V3H3v13h5"/>
-{%- when "terminal" -%}<rect x="3" y="4" width="18" height="16"/><path d="m7 9 3 3-3 3M13 15h4"/>
-{%- when "clock" -%}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
-{%- when "calendar" -%}<rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/>
-{%- when "theme" -%}<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>
-{%- when "close" -%}<path d="M6 6l12 12M18 6 6 18"/>
-{%- when "minus" -%}<path d="M5 12h14"/>
-{%- when "external" -%}<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>
-{%- else -%}<rect x="5" y="5" width="14" height="14"/>
+{%- when "home" -%}<path d="M8 1l7 6v1h-2v7H9v-4H7v4H3V8H1V7z"/>
+{%- when "factory" -%}<path d="M1 15V6l4 3V6l4 3V1h3v4h3v10zM3 11v2h2v-2zm4 0v2h2v-2zm4 0v2h2v-2z"/>
+{%- when "image" -%}<path d="M1 2h14v12H1zm2 2v8h10V4zm6 1h2v2H9zM3 12l3-4 2 2.5L9.5 9l3.5 3z"/>
+{%- when "archive" -%}<path d="M1 2h14v4H1zm1 5h2v6h8V7h2v8H2zm4 1h4v2H6z"/>
+{%- when "receipt" -%}<path d="M2 1h12v15l-2-1.5-2 1.5-2-1.5L6 16l-2-1.5L2 16zm3 3v2h6V4zm0 4v2h6V8zm0 3v2h4v-2z"/>
+{%- when "search" -%}<path d="M4 1h4l3 3v4l-3 3H4L1 8V4zm1 2L3 5v2l2 2h2l2-2V5L7 3zm4 8l2-2 4 4-2 2z"/>
+{%- when "arrow" -%}<path d="M5 3h8v8h-2V6.4L4.4 13 3 11.6 9.6 5H5z"/>
+{%- when "left" -%}<path d="M1 8l6-6 1.4 1.4L4.8 7H15v2H4.8l3.6 3.6L7 14z"/>
+{%- when "right" -%}<path d="M15 8l-6 6-1.4-1.4L11.2 9H1V7h10.2L7.6 3.4 9 2z"/>
+{%- when "up" -%}<path d="M8 1l6 6-1.4 1.4L9 4.8V15H7V4.8L3.4 8.4 2 7z"/>
+{%- when "down" -%}<path d="M1.2 6.4L2.6 5 8 10.4 13.4 5l1.4 1.4L8 13.2z"/>
+{%- when "folder" -%}<path d="M1 2h6l2 2h6v10H1zm2 4v6h10V6z"/>
+{%- when "folder-open" -%}<path d="M1 2h6l2 2h5v3h2l-3 7H1zm2 4v5l2-4h7V6z"/>
+{%- when "play" -%}<path d="M4 2l10 6-10 6z"/>
+{%- when "stop" -%}<path d="M3 3h10v10H3z"/>
+{%- when "copy" -%}<path d="M1 1h10v3H9V3H3v6h1v2H1zm4 4h10v10H5zm2 2v6h6V7z"/>
+{%- when "terminal" -%}<path d="M0 2h16v12H0zm2 2v8h12V4zm2 1l3 3-3 3-1-1 2-2-2-2zm4 4h4v2H8z"/>
+{%- when "clock" -%}<path d="M5 0h6l5 5v6l-5 5H5l-5-5V5zm1 2L2 6v4l4 4h4l4-4V6l-4-4zm1 2h2v4h3v2H7z"/>
+{%- when "calendar" -%}<path d="M1 3h14v12H1zm2 4v6h10V7zm1-6h2v3H4zm6 0h2v3h-2zM5 9h2v2H5z"/>
+{%- when "theme" -%}<path d="M5 1h6l4 4v6l-4 4H5l-4-4V5zm3 2v10h2.2l2.8-2.8V5.8L10.2 3z"/>
+{%- when "close" -%}<path d="M3 1.6l5 5 5-5L14.4 3l-5 5 5 5-1.4 1.4-5-5-5 5L1.6 13l5-5-5-5z"/>
+{%- when "minus" -%}<path d="M2 7h12v2H2z"/>
+{%- when "plus" -%}<path d="M7 2h2v5h5v2H9v5H7V9H2V7h5z"/>
+{%- when "external" -%}<path d="M1 3h6v2H3v8h8V9h2v6H1zm8-2h6v6h-2V4.4L8.4 9 7 7.6 11.6 3H9z"/>
+{%- when "check" -%}<path d="M1.6 8.4L3 7l3 3 7-7 1.4 1.4L6 12.8z"/>
+{%- when "ok" -%}<path d="M5 1h6l4 4v6l-4 4H5l-4-4V5zm-.8 6.8l1.4-1.4L7 7.8l3.4-3.4 1.4 1.4L7 10.6z"/>
+{%- when "fail" -%}<path d="M5 1h6l4 4v6l-4 4H5l-4-4V5zM4 7v2h8V7z"/>
+{%- when "alert" -%}<path d="M8 1l7.5 14H.5zM7 6v4h2V6zm0 5v2h2v-2z"/>
+{%- when "info" -%}<path d="M5 1h6l4 4v6l-4 4H5l-4-4V5zm2 3v2h2V4zm0 3v5h2V7z"/>
+{%- when "bell" -%}<path d="M7 1h2v1.1c2.3.5 4 2.5 4 4.9v4l2 2v1H1v-1l2-2V7c0-2.4 1.7-4.4 4-4.9zM6 15h4v1H6z"/>
+{%- when "trash" -%}<path d="M5 1h6v2h4v2H1V3h4zM2 6h12l-1 10H3zm3 2v6h2V8zm4 0v6h2V8z"/>
+{%- when "download" -%}<path d="M7 1h2v7.2l2.6-2.6L13 7l-5 5-5-5 1.4-1.4L7 8.2zM1 13h14v2H1z"/>
+{%- when "file" -%}<path d="M2 1h8l4 4v10H2zm2 2v10h8V6H9V3z"/>
+{%- when "list" -%}<path d="M1 2h2v2H1zm4 0h10v2H5zM1 7h2v2H1zm4 0h10v2H5zm-4 5h2v2H1zm4 0h10v2H5z"/>
+{%- when "wrap" -%}<path d="M1 2h14v2H1zm0 5h10.5a3.5 3.5 0 0 1 0 7H9v2l-3-3 3-3v2h2.5a1.5 1.5 0 0 0 0-3H1zm0 5h3v2H1z"/>
+{%- when "follow" -%}<path d="M7 1h2v8.2l2.6-2.6L13 8l-5 5-5-5 1.4-1.4L7 9.2zM2 14h12v2H2z"/>
+{%- when "bolt" -%}<path d="M9 0L2 9h5l-1 7 7-9H8z"/>
+{%- when "plug" -%}<path d="M4 0h2v4h4V0h2v4h2v4l-4 4v4H6v-4L2 8V4h2z"/>
+{%- else -%}<path d="M3 3h10v10H3zm2 2v6h6V5z"/>
 {%- endcase -%}
 </svg>

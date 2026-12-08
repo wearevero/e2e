@@ -1,9 +1,7 @@
+{%- comment -%} Run history list, filled by app.js (polls /api/jobs). title · empty · filter (tool id, optional) {%- endcomment -%}
 <section class="history">
-  <div class="section-head">
-    <h2>{{ title }}</h2>
-    {% render "badge.liquid", text: "live" %}
-  </div>
+  {% render "section-head.liquid", title: title, icon: "clock", badge: "live" %}
   <ul class="runs" data-runs{% if filter %} data-filter="{{ filter }}"{% endif %}>
-    <li class="empty">{% render "icon.liquid", name: "clock", size: 14 %} {{ empty }}</li>
+    {% render "empty-state.liquid", tag: "li", icon: "clock", title: "Belum ada riwayat", text: empty %}
   </ul>
 </section>

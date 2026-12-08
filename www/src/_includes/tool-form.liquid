@@ -1,0 +1,50 @@
+{%- comment -%} Options form + command preview + run controls for one tool. Needs tool, site, unsupported, os. {%- endcomment -%}
+<form class="panel form" data-form novalidate>
+  <div class="panel-head">
+    {% render "badge.liquid", text: "Opsi" %}
+    <span class="muted mono">{{ tool.id }}</span>
+    {%- if tool.fields.size > 0 %}
+    {% render "button.liquid", icon: "trash", label: "Reset", size: "sm", variant: "ghost", title: "Kembalikan ke nilai awal", attrs: "data-reset" %}
+    {%- endif %}
+  </div>
+
+  <div class="panel-body">
+    {%- if tool.note %}
+    {% render "callout.liquid", tone: "info", text: tool.note %}
+    {%- endif %}
+    {%- if unsupported %}
+    {%- capture msg %}Alat ini hanya bisa dijalankan di {{ os }}.{% endcapture %}
+    {% render "callout.liquid", tone: "warn", title: "Tidak didukung", text: msg %}
+    {%- endif %}
+
+    {%- if tool.fields.size > 0 %}
+    <div class="fields">
+      {%- for f in tool.fields %}
+        {%- render "field.liquid", f: f, site: site %}
+      {%- endfor %}
+    </div>
+    {%- else %}
+    <p class="empty-fields mono">Tidak ada isian. Langsung tekan Jalankan.</p>
+    {%- endif %}
+  </div>
+
+  <div class="command" data-command>
+    <span class="command-label">{% render "icon.liquid", name: "terminal" %} PERINTAH</span>
+    <code data-preview>…</code>
+    {% render "button.liquid", icon: "copy", label: "Salin", size: "sm", attrs: "data-copy" %}
+  </div>
+
+  {% render "callout.liquid", tone: "fail", title: "Tidak bisa dijalankan", text: "", attrs: "data-error hidden" %}
+
+  <div class="actions">
+    {%- if tool.longRunning %}{% assign run_label = "Jalankan aplikasi" %}{% else %}{% assign run_label = "Jalankan" %}{% endif %}
+    {%- capture run_attrs %}data-run{% if unsupported %} disabled data-unsupported{% endif %}{% endcapture %}
+    {% render "button.liquid", icon: "play", label: run_label, variant: "primary", size: "lg", type: "submit", scramble: true, attrs: run_attrs %}
+    {% render "button.liquid", icon: "stop", label: "Hentikan", variant: "danger", size: "lg", attrs: "data-stop hidden" %}
+    {%- if tool.link %}
+    {% render "button.liquid", icon: "external", label: "Buka aplikasi", size: "lg", href: tool.link, attrs: 'target="_blank" rel="noopener" data-open-link hidden' %}
+    {%- endif %}
+    <span class="status" data-status role="status"></span>
+    <span class="actions-hint">{% render "kbd.liquid", keys: "Ctrl+Enter" %}</span>
+  </div>
+</form>

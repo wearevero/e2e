@@ -1,0 +1,9 @@
+{%- assign os = site.platforms[env.platform] | default: env.platform -%}
+<footer class="foot">
+  <span>{{ site.footer }}</span>
+  <span class="foot-keys">
+    {% render "kbd.liquid", keys: "Ctrl+K" %} cari
+    {% render "kbd.liquid", keys: "Ctrl+Enter" %} jalankan
+  </span>
+  <span class="mono">{{ os | upcase }} · {{ env.year }}</span>
+</footer>

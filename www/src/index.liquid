@@ -18,11 +18,7 @@ crumbs: ["Beranda"]
 {%- for group in tools.groups %}
 {%- assign items = tools.items | where: "group", group.id %}
 <section class="group" id="{{ group.id }}" data-group>
-  <div class="section-head">
-    <h2>{% render "icon.liquid", name: group.icon, size: 16 %} {{ group.title }}</h2>
-    <span class="count-chip">{{ items.size }}</span>
-    {%- if group.summary %}<p class="section-sub">{{ group.summary }}</p>{% endif %}
-  </div>
+  {% render "section-head.liquid", title: group.title, icon: group.icon, count: items.size, sub: group.summary %}
   <div class="grid">
     {%- for t in items %}
       {% render "tile.liquid", t: t, group: group, env: env, site: site %}
@@ -30,5 +26,9 @@ crumbs: ["Beranda"]
   </div>
 </section>
 {%- endfor %}
+
+<div class="search-empty" data-search-empty-main hidden>
+  {% render "empty-state.liquid", icon: "search", title: "Tidak ada alat yang cocok", text: "Coba kata lain, atau tekan Esc untuk menghapus pencarian." %}
+</div>
 
 {% render "runs.liquid", title: "Riwayat terakhir", empty: "Belum ada yang dijalankan sejak server menyala." %}

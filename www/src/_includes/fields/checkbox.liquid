@@ -1,0 +1,5 @@
+<label class="switch">
+  <input type="checkbox" name="{{ f.name }}" role="switch"{% if f.default %} checked{% endif %}{% if f.help %} aria-describedby="h-{{ f.name }}"{% endif %}>
+  <span class="switch-track" aria-hidden="true"><span></span></span>
+  <span class="switch-text">{{ f.label }}</span>
+</label>

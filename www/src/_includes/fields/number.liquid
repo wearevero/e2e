@@ -1,0 +1,10 @@
+<div class="number">
+  <button type="button" class="step" data-step="-1" aria-label="Kurangi" tabindex="-1">{% render "icon.liquid", name: "minus" %}</button>
+  <input id="f-{{ f.name }}" type="number" name="{{ f.name }}" value="{{ f.default }}" inputmode="decimal"
+         {% if f.min != nil %}min="{{ f.min }}"{% endif %} {% if f.max != nil %}max="{{ f.max }}"{% endif %} step="{{ f.step | default: 1 }}"
+         {%- if f.help %} aria-describedby="h-{{ f.name }}"{% endif %}{% if f.required %} required{% endif %}>
+  <button type="button" class="step" data-step="1" aria-label="Tambah" tabindex="-1">{% render "icon.liquid", name: "plus" %}</button>
+</div>
+{%- if f.min != nil or f.max != nil %}
+<span class="range-hint mono">{% if f.min != nil %}min {{ f.min }}{% endif %}{% if f.min != nil and f.max != nil %} · {% endif %}{% if f.max != nil %}maks {{ f.max }}{% endif %}</span>
+{%- endif %}

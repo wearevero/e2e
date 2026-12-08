@@ -1,0 +1,7 @@
+{%- comment -%} Placeholder for an empty list/panel. icon · title · text · tag (li | div, default div) {%- endcomment -%}
+{%- assign tg = tag | default: "div" -%}
+<{{ tg }} class="empty-state">
+  <span class="empty-icon">{% render "icon.liquid", name: icon | default: "list" %}</span>
+  <span class="empty-title">{{ title | upcase }}</span>
+  {%- if text %}<span class="empty-text">{{ text }}</span>{% endif %}
+</{{ tg }}>

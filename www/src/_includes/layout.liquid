@@ -12,9 +12,9 @@
   <meta name="theme-color" content="{{ site.primary }}">
   <script>document.documentElement.dataset.theme = localStorage.getItem("e2e:theme") || "dark";</script>
   {%- capture favicon -%}
-  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='{{ site.primary }}'/><path d='M8 16h14M16 10l6 6-6 6' stroke='#fff' stroke-width='3' fill='none'/></svg>
+  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='{{ site.primary }}'/><path d='M3 7h7.2L7.6 4.4 9 3l5 5-5 5-1.4-1.4L10.2 9H3z' fill='#fff'/></svg>
   {%- endcapture %}
-  <link rel="icon" href="data:image/svg+xml,{{ favicon | strip | url_encode }}">
+  <link rel="icon" href="data:image/svg+xml,{{ favicon | strip | url_encode }}" data-favicon>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="{{ site.fonts }}">
@@ -23,55 +23,27 @@
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#main">Langsung ke isi</a>
   <div class="shell">
     {% render "rail.liquid", tools: tools, site: site, current: current %}
     {% render "nav.liquid", tools: tools, page: page %}
 
     <div class="content">
-      <header class="topbar">
-        <nav class="crumbs" aria-label="Breadcrumb">
-          <a href="/">{{ site.name | upcase }}</a>
-          {%- for c in crumbs %}
-          <span class="sep">/</span>
-          {%- if forloop.last %}<span aria-current="page">{{ c | upcase }}</span>{% else %}<span>{{ c | upcase }}</span>{% endif %}
-          {%- endfor %}
-        </nav>
-        <span class="topbar-meta">
-          <i class="live-dot" data-live hidden></i>
-          <span data-live-text>{{ site.tagline | upcase }}</span>
-        </span>
-      </header>
-
-      <main class="main">
+      {% render "topbar.liquid", site: site, crumbs: crumbs %}
+      <div class="offline-bar" data-offline hidden>
+        {% render "icon.liquid", name: "plug" %}
+        <span>Server tidak bisa dihubungi. Pastikan <code>just</code> / <code>node server.js</code> masih berjalan. Mencoba lagi…</span>
+      </div>
+      <main class="main" id="main">
         {{ content }}
       </main>
-
-      <footer class="foot">
-        <span>{{ site.footer }}</span>
-        {%- assign os = site.platforms[env.platform] | default: env.platform %}
-        <span class="mono">{{ os | upcase }} · {{ env.year }}</span>
-      </footer>
+      {% render "footer.liquid", site: site, env: env %}
     </div>
   </div>
 
-  <dialog id="browser" class="browser">
-    <form method="dialog" class="browser-inner">
-      <header>
-        {% render "badge.liquid", text: "Folder" %}
-        <strong>Pilih folder</strong>
-        <button class="icon-btn" value="cancel" aria-label="Tutup">{% render "icon.liquid", name: "close", size: 16 %}</button>
-      </header>
-      <div class="browser-shortcuts" data-shortcuts></div>
-      <div class="browser-path">
-        <button type="button" class="btn sm" data-up>{% render "icon.liquid", name: "up", size: 12 %} Naik</button>
-        <code data-current>—</code>
-      </div>
-      <ul class="browser-list" data-list></ul>
-      <footer>
-        <span class="muted mono" data-info></span>
-        <button type="button" class="btn primary" data-choose>{% render "icon.liquid", name: "folder", size: 14 %} Pilih folder ini</button>
-      </footer>
-    </form>
-  </dialog>
+  {% render "dialog-folder.liquid" %}
+  {% render "dialog-confirm.liquid" %}
+  {% render "toasts.liquid" %}
+  <noscript><div class="noscript">UI ini butuh JavaScript untuk menjalankan alat.</div></noscript>
 </body>
 </html>

@@ -1,0 +1,18 @@
+{%- comment -%} Sticky top bar: breadcrumbs, live run count, server status, notification toggle. Needs site, crumbs. {%- endcomment -%}
+<header class="topbar">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/">{{ site.name | upcase }}</a>
+    {%- for c in crumbs %}
+    <span class="sep">/</span>
+    {%- if forloop.last %}<span aria-current="page">{{ c | upcase }}</span>{% else %}<span>{{ c | upcase }}</span>{% endif %}
+    {%- endfor %}
+  </nav>
+  <div class="topbar-right">
+    <span class="topbar-live" data-live hidden><i class="live-dot"></i><span data-live-text></span></span>
+    <span class="server-state" data-server title="Status server">
+      <i></i><span data-server-text>SERVER</span>
+    </span>
+    {% render "button.liquid", icon: "bell", label: "Notifikasi", hide_label: true, variant: "ghost", size: "sm",
+       title: "Notifikasi desktop saat selesai", attrs: 'data-notify-toggle aria-pressed="false"' %}
+  </div>
+</header>

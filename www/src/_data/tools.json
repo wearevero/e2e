@@ -15,7 +15,9 @@
       "run": [
         "{py:wip}", "-m", "service", "run", "{tanggal}", "{jenis}",
         { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-seg2", "{inv_seg2}"] },
-        { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-pnr", "{inv_pnr}"] }
+        { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-pnr", "{inv_pnr}"] },
+        { "when": "lanjut", "args": ["--lanjut"] },
+        { "when": "klasik", "args": ["--klasik"] }
       ],
       "fields": [
         { "name": "tanggal", "label": "Tanggal", "type": "date", "help": "Kosong = hari ini." },
@@ -23,7 +25,9 @@
           "options": [{ "value": "filling", "label": "Filling" }, { "value": "loss", "label": "Loss" }, { "value": "komponen", "label": "Komponen" }],
           "help": "Tidak ada yang dicentang = semua." },
         { "name": "inv_seg2", "label": "Invoice SEG2", "type": "text", "showIf": "jenis~komponen", "help": "Untuk baris PART IN > 0 (INV 3). Kosong = dibiarkan kosong." },
-        { "name": "inv_pnr", "label": "Invoice PNR", "type": "text", "showIf": "jenis~komponen", "help": "Untuk baris PURE METAL > 0 (INV 6). Kosong = dibiarkan kosong." }
+        { "name": "inv_pnr", "label": "Invoice PNR", "type": "text", "showIf": "jenis~komponen", "help": "Untuk baris PURE METAL > 0 (INV 6). Kosong = dibiarkan kosong." },
+        { "name": "lanjut", "label": "Lanjutkan: pakai data mentah yang sudah ada", "type": "checkbox", "help": "Laporan yang sudah tertarik tidak ditarik ulang. Pakai setelah run yang gagal." },
+        { "name": "klasik", "label": "Mode klasik (tarik satu halaman per satu)", "type": "checkbox", "help": "Lebih lambat. Cadangan kalau mode cepat bermasalah." }
       ]
     },
     {

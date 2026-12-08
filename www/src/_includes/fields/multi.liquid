@@ -1,0 +1,9 @@
+<div class="segmented" role="group" aria-labelledby="l-{{ f.name }}">
+  {%- for o in f.options %}
+  <label class="seg">
+    <input type="checkbox" name="{{ f.name }}" value="{{ o.value }}"{% if f.default contains o.value %} checked{% endif %}>
+    <span><i aria-hidden="true">{% render "icon.liquid", name: "check" %}</i>{{ o.label | upcase }}</span>
+  </label>
+  {%- endfor %}
+  <button type="button" class="seg-all" data-toggle-all>SEMUA</button>
+</div>

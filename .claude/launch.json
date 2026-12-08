@@ -6,6 +6,13 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["www/server.js", "--dev"],
       "port": 4321
+    },
+    {
+      "name": "www-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["www/server.js", "--dev"],
+      "env": { "PORT": "4322" },
+      "port": 4322
     }
   ]
 }

@@ -1,0 +1,20 @@
+{%- comment -%} Previous / next tool links. Needs items (tools.items) and current (tool id). {%- endcomment -%}
+{%- for t in items %}{% if t.id == current %}{% assign idx = forloop.index0 %}{% endif %}{% endfor -%}
+{%- assign prev_i = idx | minus: 1 -%}
+{%- assign next_i = idx | plus: 1 -%}
+{%- if idx > 0 %}{% assign prev = items[prev_i] %}{% endif -%}
+{%- assign next = items[next_i] -%}
+<nav class="pager" aria-label="Alat lain">
+  {%- if prev %}
+  <a class="pager-link" href="/t/{{ prev.id }}/">
+    <span class="pager-dir">{% render "icon.liquid", name: "left" %} SEBELUMNYA</span>
+    <strong>{{ prev.title }}</strong>
+  </a>
+  {%- else %}<span></span>{% endif %}
+  {%- if next %}
+  <a class="pager-link next" href="/t/{{ next.id }}/">
+    <span class="pager-dir">BERIKUTNYA {% render "icon.liquid", name: "right" %}</span>
+    <strong>{{ next.title }}</strong>
+  </a>
+  {%- endif %}
+</nav>

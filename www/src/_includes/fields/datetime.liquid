@@ -1,0 +1,5 @@
+<div class="input-group">
+  <span class="input-icon">{% render "icon.liquid", name: "clock" %}</span>
+  <input id="f-{{ f.name }}" type="datetime-local" name="{{ f.name }}"{% if f.required %} required{% endif %}
+         {%- if f.help %} aria-describedby="h-{{ f.name }}"{% endif %}>
+</div>

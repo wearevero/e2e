@@ -1,0 +1,8 @@
+<div class="select">
+  <select id="f-{{ f.name }}" name="{{ f.name }}"{% if f.help %} aria-describedby="h-{{ f.name }}"{% endif %}>
+    {%- for o in f.options %}
+    <option value="{{ o.value }}"{% if o.value == f.default %} selected{% endif %}>{{ o.label }}</option>
+    {%- endfor %}
+  </select>
+  {% render "icon.liquid", name: "down" %}
+</div>

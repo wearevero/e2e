@@ -1,0 +1,8 @@
+{%- comment -%} Section heading: title · icon · count · sub · badge · level (h2 default) {%- endcomment -%}
+{%- assign h = level | default: "h2" -%}
+<div class="section-head">
+  <{{ h }}>{% if icon %}{% render "icon.liquid", name: icon %}{% endif %} {{ title }}</{{ h }}>
+  {%- if count != nil %}<span class="count-chip">{{ count }}</span>{% endif %}
+  {%- if badge %} {% render "badge.liquid", text: badge %}{% endif %}
+  {%- if sub %}<p class="section-sub">{{ sub }}</p>{% endif %}
+</div>

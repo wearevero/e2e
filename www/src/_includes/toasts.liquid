@@ -1,0 +1,22 @@
+{%- comment -%}
+  Toast stack (bottom right). app.js clones the template per message:
+  toast({ tone: "ok" | "fail" | "warn" | "info", title, text, action: { label, href | onClick }, timeout })
+{%- endcomment -%}
+<div class="toasts" data-toasts role="region" aria-live="polite" aria-label="Notifikasi"></div>
+<template id="toast-tpl">
+  <div class="toast">
+    <span class="toast-icon" data-toast-icon></span>
+    <div class="toast-body">
+      <strong class="toast-title" data-toast-title></strong>
+      <span class="toast-text" data-toast-text></span>
+      <span class="toast-actions" data-toast-actions></span>
+    </div>
+    <button type="button" class="toast-close" data-toast-close aria-label="Tutup">{% render "icon.liquid", name: "close" %}</button>
+    <i class="toast-timer" data-toast-timer></i>
+  </div>
+</template>
+{%- comment -%} icons the script copies into toasts / summaries {%- endcomment -%}
+<template id="icon-tpl">
+  {%- assign names = "ok,fail,alert,info,folder-open,file,bolt,check,copy" | split: "," -%}
+  {%- for n in names %}<span data-icon="{{ n }}">{% render "icon.liquid", name: n %}</span>{% endfor -%}
+</template>

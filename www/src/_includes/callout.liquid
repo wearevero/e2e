@@ -1,0 +1,15 @@
+{%- comment -%} Inline message. tone: info | warn | fail | ok · title (optional) · text · attrs (raw) {%- endcomment -%}
+{%- assign t = tone | default: "info" -%}
+{%- case t -%}
+  {%- when "warn" %}{% assign ic = "alert" %}
+  {%- when "fail" %}{% assign ic = "fail" %}
+  {%- when "ok" %}{% assign ic = "ok" %}
+  {%- else %}{% assign ic = "info" %}
+{%- endcase -%}
+<div class="callout tone-{{ t }}" role="{% if t == 'fail' %}alert{% else %}note{% endif %}"{% if attrs %} {{ attrs }}{% endif %}>
+  {% render "icon.liquid", name: ic %}
+  <div class="callout-body">
+    {%- if title %}<strong class="callout-title">{{ title | upcase }}</strong>{% endif %}
+    <span class="callout-text" data-callout-text>{{ text }}</span>
+  </div>
+</div>

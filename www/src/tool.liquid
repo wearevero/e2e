@@ -14,13 +14,6 @@ eleventyComputed:
 {%- if tool.platform and tool.platform != env.platform %}{% assign unsupported = true %}{% endif %}
 {%- assign os = site.platforms[tool.platform] | default: tool.platform %}
 
-{%- comment -%} position of this tool, for prev / next links {%- endcomment -%}
-{%- for t in tools.items %}{% if t.id == tool.id %}{% assign idx = forloop.index0 %}{% endif %}{% endfor %}
-{%- assign prev_i = idx | minus: 1 %}
-{%- assign next_i = idx | plus: 1 %}
-{%- if idx > 0 %}{% assign prev = tools.items[prev_i] %}{% endif %}
-{%- assign next = tools.items[next_i] %}
-
 {%- capture m1 %}Folder::{{ tool.cwd | default: "." }}/{% endcapture -%}
 {%- capture m2 %}Isian::{{ tool.fields.size }}{% endcapture -%}
 {%- capture m3 %}OS::{{ os | default: "semua" }}{% endcapture -%}
@@ -28,70 +21,12 @@ eleventyComputed:
 {%- assign meta = m1 | append: "|" | append: m2 | append: "|" | append: m3 | append: "|" | append: m4 | split: "|" -%}
 {% render "page-head.liquid", badge: group.title, title: tool.title, lead: tool.summary, meta: meta %}
 
-<div class="tool" data-tool="{{ tool.id }}"{% if tool.link %} data-link="{{ tool.link }}"{% endif %}>
-  <form class="panel form" data-form novalidate>
-    <div class="panel-head">
-      {% render "badge.liquid", text: "Opsi" %}
-      <span class="muted mono">{{ tool.id }}</span>
-    </div>
-
-    <div class="panel-body">
-      {%- if tool.note %}
-      <p class="note">{{ tool.note }}</p>
-      {%- endif %}
-      {%- if unsupported %}
-      <p class="note warn">Alat ini hanya bisa dijalankan di {{ os }}.</p>
-      {%- endif %}
-
-      {%- if tool.fields.size > 0 %}
-      <div class="fields">
-        {%- for f in tool.fields %}
-          {%- render "field.liquid", f: f, site: site %}
-        {%- endfor %}
-      </div>
-      {%- else %}
-      <p class="empty-fields mono">Tidak ada isian. Langsung tekan Jalankan.</p>
-      {%- endif %}
-    </div>
-
-    <div class="command">
-      <span class="command-label">{% render "icon.liquid", name: "terminal", size: 14 %} PERINTAH CLI</span>
-      <code data-preview>…</code>
-      <button type="button" class="btn sm" data-copy>{% render "icon.liquid", name: "copy", size: 12 %} <span>SALIN</span></button>
-    </div>
-
-    <div class="actions">
-      <button type="submit" class="btn primary lg" data-run{% if unsupported %} disabled{% endif %}>
-        {% render "icon.liquid", name: "play", size: 12 %}
-        <span data-scramble>{% if tool.longRunning %}JALANKAN APLIKASI{% else %}JALANKAN{% endif %}</span>
-      </button>
-      <button type="button" class="btn danger lg" data-stop hidden>{% render "icon.liquid", name: "stop", size: 12 %} HENTIKAN</button>
-      {%- if tool.link %}
-      <a class="btn lg" href="{{ tool.link }}" target="_blank" rel="noopener" data-open-link hidden>{% render "icon.liquid", name: "external", size: 12 %} BUKA APLIKASI</a>
-      {%- endif %}
-      <span class="status" data-status></span>
-    </div>
-    <p class="error" data-error hidden></p>
-  </form>
-
-  <section class="panel console-card">
-    <header class="panel-head">
-      {% render "badge.liquid", text: "Output" %}
-      <span class="muted mono" data-meta></span>
-      <button type="button" class="btn sm ghost" data-copy-log>{% render "icon.liquid", name: "copy", size: 12 %} <span>SALIN LOG</span></button>
-    </header>
-    <div class="console" data-console><div class="line muted">Belum ada yang dijalankan.</div></div>
-  </section>
+<div class="tool" data-tool="{{ tool.id }}" data-title="{{ tool.title }}"{% if tool.link %} data-link="{{ tool.link }}"{% endif %}>
+  {% render "tool-form.liquid", tool: tool, site: site, unsupported: unsupported, os: os %}
+  {% render "console.liquid" %}
 
   {%- capture runs_title %}Riwayat {{ tool.title | downcase }}{% endcapture %}
-  {% render "runs.liquid", title: runs_title, empty: "Belum ada.", filter: tool.id %}
+  {% render "runs.liquid", title: runs_title, empty: "Alat ini belum dijalankan sejak server menyala.", filter: tool.id %}
 
-  <nav class="pager">
-    {%- if prev %}
-    <a class="pager-link" href="/t/{{ prev.id }}/"><span class="muted mono">{% render "icon.liquid", name: "left", size: 12 %} SEBELUMNYA</span><strong>{{ prev.title }}</strong></a>
-    {%- else %}<span></span>{% endif %}
-    {%- if next %}
-    <a class="pager-link next" href="/t/{{ next.id }}/"><span class="muted mono">BERIKUTNYA {% render "icon.liquid", name: "right", size: 12 %}</span><strong>{{ next.title }}</strong></a>
-    {%- endif %}
-  </nav>
+  {% render "pager.liquid", items: tools.items, current: tool.id %}
 </div>

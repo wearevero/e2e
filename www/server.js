@@ -185,7 +185,7 @@ function emit(job, event) {
 }
 
 function pushLine(job, kind, text) {
-  const line = { k: kind, s: text };
+  const line = { k: kind, s: text, t: Date.now() - job.started };
   job.lines.push(line);
   if (job.lines.length > MAX_LINES) job.lines.splice(0, job.lines.length - MAX_LINES);
   emit(job, { type: "line", ...line });
@@ -196,6 +196,7 @@ function finish(job, code) {
   job.code = code;
   job.ended = Date.now();
   job.status = job.stopped ? "stopped" : code === 0 ? "ok" : "fail";
+  console.log(`[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: ${job.status} (kode ${code}, ${((job.ended - job.started) / 1000).toFixed(1)} dtk)`);
   emit(job, { type: "end", job: summary(job) });
   for (const res of job.listeners) res.end();
   job.listeners.clear();
@@ -233,6 +234,7 @@ function startJob(tool, values) {
     lines: [], listeners: new Set(), proc: null,
   };
   jobs.set(job.id, job);
+  console.log(`[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: mulai  ${job.command}`);
   pruneJobs();
   pushLine(job, "cmd", `$ ${job.command}`);
 
@@ -333,12 +335,12 @@ function readJson(req) {
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > 1_000_000) { reject(new Error("body terlalu besar")); req.destroy(); }
+      if (size > 1_000_000) { reject(Object.assign(new Error("body terlalu besar"), { status: 413 })); req.destroy(); }
       else chunks.push(c);
     });
     req.on("end", () => {
       try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); }
-      catch { reject(new Error("JSON tidak valid")); }
+      catch { reject(Object.assign(new Error("JSON tidak valid"), { status: 400 })); }
     });
   });
 }
@@ -389,6 +391,11 @@ async function api(req, res, url) {
     return send(res, 200, summary(startJob(tool, values)));
   }
 
+  if (parts[1] === "health") {
+    const running = [...jobs.values()].filter((j) => j.status === "running").length;
+    return send(res, 200, { ok: true, platform: process.platform, uptime: Math.round(process.uptime()), running });
+  }
+
   if (parts[1] === "jobs") {
     if (parts.length === 2) return send(res, 200, [...jobs.values()].reverse().map(summary));
     const job = jobs.get(parts[2]);
@@ -415,13 +422,15 @@ async function api(req, res, url) {
 
 const server = http.createServer(async (req, res) => {
   if (!allowed(req)) return send(res, 403, { error: "ditolak" });
-  const url = new URL(req.url, "http://localhost");
+  let url;
+  try { url = new URL(req.url, "http://localhost"); } catch { return send(res, 400, { error: "URL tidak valid" }); }
   try {
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
     if (req.method !== "GET") return send(res, 405, { error: "metode tidak didukung" });
     serveStatic(req, res, url.pathname);
   } catch (e) {
-    if (!res.headersSent) send(res, 500, { error: e.message });
+    if (e.status !== 400 && e.status !== 413) console.error(`[${new Date().toISOString()}] ${req.method} ${url.pathname}:`, e);
+    if (!res.headersSent) send(res, e.status || 500, { error: e.message || "kesalahan server" });
   }
 });
 

@@ -1,0 +1,19 @@
+{%- comment -%}
+  Button / link button.
+    label    text (shown uppercase by CSS)
+    icon     icon name (optional)            variant  primary | danger | ghost (optional)
+    size     sm | lg (optional)              type     button | submit (default button)
+    href     render an <a> instead           attrs    extra raw attributes, e.g. 'data-run disabled'
+    title    tooltip / aria-label            scramble true → letters scramble on hover
+    hide_label true → icon only
+{%- endcomment -%}
+{%- capture cls %}btn{% if variant %} {{ variant }}{% endif %}{% if size %} {{ size }}{% endif %}{% if hide_label %} icon-only{% endif %}{% endcapture -%}
+{%- capture inner -%}
+  {%- if icon %}{% render "icon.liquid", name: icon %}{% endif -%}
+  {%- unless hide_label %}<span class="btn-label"{% if scramble %} data-scramble{% endif %}>{{ label }}</span>{% endunless -%}
+{%- endcapture -%}
+{%- if href -%}
+<a class="{{ cls }}" href="{{ href }}"{% if title %} title="{{ title }}" aria-label="{{ title }}"{% endif %}{% if attrs %} {{ attrs }}{% endif %}>{{ inner }}</a>
+{%- else -%}
+<button type="{{ type | default: 'button' }}" class="{{ cls }}"{% if title %} title="{{ title }}" aria-label="{{ title }}"{% endif %}{% if attrs %} {{ attrs }}{% endif %}>{{ inner }}</button>
+{%- endif -%}

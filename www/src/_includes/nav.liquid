@@ -1,19 +1,19 @@
 {%- comment -%} Sidebar: search + collapsible groups. Needs tools, page. {%- endcomment -%}
 <aside class="side" data-side>
   <label class="search">
-    {% render "icon.liquid", name: "search", size: 14 %}
+    {% render "icon.liquid", name: "search" %}
     <input type="search" placeholder="CARI ALAT" data-search-input aria-label="Cari alat" autocomplete="off">
-    <kbd>Ctrl K</kbd>
+    {% render "kbd.liquid", keys: "Ctrl+K" %}
   </label>
   <nav class="side-nav">
     {%- for group in tools.groups %}
     {%- assign items = tools.items | where: "group", group.id %}
     <details class="nav-group" id="nav-{{ group.id }}" open>
       <summary>
-        {% render "icon.liquid", name: group.icon, size: 14 %}
+        {% render "icon.liquid", name: group.icon %}
         <span>{{ group.title | upcase }}</span>
         <span class="count">{{ items.size }}</span>
-        <span class="toggle">{% render "icon.liquid", name: "minus", size: 12 %}</span>
+        <span class="toggle">{% render "icon.liquid", name: "down" %}</span>
       </summary>
       <ul>
         {%- for t in items %}
@@ -21,7 +21,7 @@
         <li>
           <a href="{{ here }}" class="nav-item{% if page.url == here %} active{% endif %}" data-tool-link="{{ t.id }}"
              data-search="{{ t.title | downcase }} {{ t.summary | downcase }} {{ group.title | downcase }}">
-            <span data-scramble>{{ t.title | upcase }}</span><i class="dot" aria-hidden="true"></i>
+            <span data-scramble>{{ t.title | upcase }}</span><i class="last" data-last aria-hidden="true"></i><i class="dot" aria-hidden="true"></i>
           </a>
         </li>
         {%- endfor %}

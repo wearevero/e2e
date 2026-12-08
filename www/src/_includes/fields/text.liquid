@@ -1,0 +1,2 @@
+<input id="f-{{ f.name }}" type="text" name="{{ f.name }}" value="{{ f.default }}" placeholder="{{ f.placeholder }}"
+       spellcheck="false" autocomplete="off"{% if f.help %} aria-describedby="h-{{ f.name }}"{% endif %}{% if f.required %} required{% endif %}>

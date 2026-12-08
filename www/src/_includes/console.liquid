@@ -1,0 +1,46 @@
+{%- comment -%}
+  Live log panel. app.js streams lines into [data-console]; each line gets a number, the time
+  since start and a kind (cmd, ok, fail, warn, head, err). Tracebacks fold into one row.
+{%- endcomment -%}
+<section class="panel console-card" data-console-card>
+  <header class="panel-head console-head">
+    {% render "badge.liquid", text: "Output" %}
+    <span class="muted mono" data-meta>belum ada run</span>
+    <span class="elapsed mono" data-elapsed hidden></span>
+  </header>
+
+  <div class="console-toolbar">
+    <div class="filters" role="radiogroup" aria-label="Saring log">
+      {%- assign filters = "all:Semua,key:Penting,err:Error" | split: "," -%}
+      {%- for fl in filters %}
+      {%- assign kv = fl | split: ":" %}
+      <button type="button" class="filter{% if forloop.first %} on{% endif %}" data-filter="{{ kv[0] }}" role="radio" aria-checked="{% if forloop.first %}true{% else %}false{% endif %}">
+        {{ kv[1] | upcase }} <span class="filter-count" data-count="{{ kv[0] }}">0</span>
+      </button>
+      {%- endfor %}
+    </div>
+    <label class="log-search">
+      {% render "icon.liquid", name: "search" %}
+      <input type="search" placeholder="CARI DI LOG" data-log-search aria-label="Cari di log" autocomplete="off">
+      <span class="mono muted" data-log-hits></span>
+    </label>
+    <div class="console-tools">
+      {% render "button.liquid", icon: "alert", label: "Error pertama", hide_label: true, size: "sm", variant: "ghost", title: "Lompat ke error pertama", attrs: "data-jump-error disabled" %}
+      {% render "button.liquid", icon: "wrap", label: "Bungkus baris", hide_label: true, size: "sm", variant: "ghost", title: "Bungkus baris panjang", attrs: 'data-wrap aria-pressed="true"' %}
+      {% render "button.liquid", icon: "follow", label: "Ikuti", hide_label: true, size: "sm", variant: "ghost", title: "Ikuti output terbaru", attrs: 'data-follow aria-pressed="true"' %}
+      {% render "button.liquid", icon: "copy", label: "Salin", hide_label: true, size: "sm", variant: "ghost", title: "Salin log", attrs: "data-copy-log" %}
+      {% render "button.liquid", icon: "download", label: "Unduh", hide_label: true, size: "sm", variant: "ghost", title: "Unduh log (.log)", attrs: "data-download-log" %}
+    </div>
+  </div>
+
+  <div class="run-summary" data-summary hidden></div>
+
+  <div class="console wrap" data-console tabindex="0" aria-label="Output perintah" aria-live="off">
+    {% render "empty-state.liquid", icon: "terminal", title: "Belum ada yang dijalankan", text: "Isi opsi di atas lalu tekan Jalankan. Output muncul di sini secara langsung." %}
+  </div>
+
+  <footer class="console-foot">
+    <span class="mono muted" data-line-count>0 baris</span>
+    {% render "button.liquid", icon: "follow", label: "Output baru", size: "sm", variant: "primary", attrs: "data-new-output hidden" %}
+  </footer>
+</section>

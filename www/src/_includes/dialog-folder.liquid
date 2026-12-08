@@ -1,0 +1,20 @@
+{%- comment -%} Folder picker; the server lists folders, the browser cannot see real paths. {%- endcomment -%}
+<dialog id="browser" class="dialog browser" aria-labelledby="browser-title">
+  <form method="dialog" class="dialog-inner">
+    <header class="dialog-head">
+      {% render "badge.liquid", text: "Folder" %}
+      <strong id="browser-title">Pilih folder</strong>
+      {% render "button.liquid", icon: "close", label: "Tutup", hide_label: true, variant: "ghost", size: "sm", title: "Tutup", attrs: 'value="cancel" formnovalidate', type: "submit" %}
+    </header>
+    <div class="browser-shortcuts" data-shortcuts></div>
+    <div class="browser-path">
+      {% render "button.liquid", icon: "up", label: "Naik", size: "sm", attrs: "data-up" %}
+      <code data-current>—</code>
+    </div>
+    <ul class="browser-list" data-list></ul>
+    <footer class="dialog-foot">
+      <span class="muted mono" data-info></span>
+      {% render "button.liquid", icon: "folder-open", label: "Pilih folder ini", variant: "primary", attrs: "data-choose" %}
+    </footer>
+  </form>
+</dialog>

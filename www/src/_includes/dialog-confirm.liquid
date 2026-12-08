@@ -1,0 +1,17 @@
+{%- comment -%} Generic confirm dialog, driven by confirmDialog() in app.js. {%- endcomment -%}
+<dialog id="confirm" class="dialog confirm" aria-labelledby="confirm-title">
+  <form method="dialog" class="dialog-inner">
+    <header class="dialog-head">
+      {% render "icon.liquid", name: "alert" %}
+      <strong id="confirm-title" data-confirm-title>Yakin?</strong>
+    </header>
+    <p class="confirm-text" data-confirm-text></p>
+    <footer class="dialog-foot">
+      <span></span>
+      <span class="dialog-actions">
+        {% render "button.liquid", label: "Batal", variant: "ghost", type: "submit", attrs: 'value="cancel"' %}
+        {% render "button.liquid", label: "Ya", variant: "danger", type: "submit", attrs: 'value="ok" data-confirm-ok' %}
+      </span>
+    </footer>
+  </form>
+</dialog>

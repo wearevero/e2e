@@ -1,0 +1,5 @@
+{%- comment -%} Keyboard hint: keys = "Ctrl+K" → <kbd>Ctrl</kbd><kbd>K</kbd> {%- endcomment -%}
+<span class="kbd-group" aria-hidden="true">
+  {%- assign parts = keys | split: "+" -%}
+  {%- for k in parts %}<kbd>{{ k }}</kbd>{% endfor -%}
+</span>
