@@ -10,7 +10,7 @@ Requires Node 18+ and [`just`](https://github.com/casey/just) (optional).
 
 ```bash
 cd www
-just setup        # once: npm install
+just setup        # once: pnpm install
 just              # node server.js  ->  http://localhost:4321
 ```
 
@@ -32,34 +32,54 @@ Edit `src/_data/tools.json` only; pages and the server both read it.
 
 ```jsonc
 {
-  "id": "image-compress",          // URL: /t/image-compress/
-  "group": "image",                // one of "groups"
+  "id": "image-compress", // URL: /t/image-compress/
+  "group": "image", // one of "groups"
   "title": "Kompres ke WebP",
   "summary": "One line shown on the card and page.",
-  "cwd": "image",                  // working folder, relative to the repo root
-  "platform": "win32",             // optional: only runnable on this OS
-  "longRunning": true,             // optional: a server/app that runs until stopped
+  "cwd": "image", // working folder, relative to the repo root
+  "platform": "win32", // optional: only runnable on this OS
+  "longRunning": true, // optional: a server/app that runs until stopped
   "link": "http://localhost:8501", // optional: "open app" button while running
   "run": [
-    "{py:image}", "img.py", "compress", "{sumber}", "{tujuan}",
-    { "args": ["--kualitas", "{kualitas}"] },       // dropped when kualitas is empty
-    { "when": "timpa", "args": ["--timpa"] },        // only when the checkbox is on
-    { "when": "jenis~komponen", "keepEmpty": true, "args": ["--inv-pnr", "{inv_pnr}"] }
+    "{py:image}",
+    "img.py",
+    "compress",
+    "{sumber}",
+    "{tujuan}",
+    { "args": ["--kualitas", "{kualitas}"] }, // dropped when kualitas is empty
+    { "when": "timpa", "args": ["--timpa"] }, // only when the checkbox is on
+    {
+      "when": "jenis~komponen",
+      "keepEmpty": true,
+      "args": ["--inv-pnr", "{inv_pnr}"],
+    },
   ],
   "fields": [
-    { "name": "sumber", "label": "Folder gambar", "type": "path", "required": true },
-    { "name": "kualitas", "label": "Kualitas", "type": "number", "default": 80, "min": 1, "max": 100 }
-  ]
+    {
+      "name": "sumber",
+      "label": "Folder gambar",
+      "type": "path",
+      "required": true,
+    },
+    {
+      "name": "kualitas",
+      "label": "Kualitas",
+      "type": "number",
+      "default": 80,
+      "min": 1,
+      "max": 100,
+    },
+  ],
 }
 ```
 
 `run` tokens:
 
-| Token | Becomes |
-|---|---|
-| `{name}` | the field value; a multi-select spreads into several arguments; dropped if empty |
-| `{py:dir}` | `dir/.venv` Python if present, else the system Python |
-| `{bash}` | Git Bash on Windows, `bash` elsewhere |
+| Token                             | Becomes                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `{name}`                          | the field value; a multi-select spreads into several arguments; dropped if empty                             |
+| `{py:dir}`                        | `dir/.venv` Python if present, else the system Python                                                        |
+| `{bash}`                          | Git Bash on Windows, `bash` elsewhere                                                                        |
 | `{ "when": cond, "args": [...] }` | a group added only when `cond` holds and all its fields are filled (`keepEmpty` passes empty values as `""`) |
 
 Field types: `text`, `path`, `date`, `datetime`, `number`, `select`, `multi`, `checkbox`. Options: `label`, `required`, `default`, `placeholder`, `help`, `options` (select/multi), `min`/`max`/`step` (number), `showIf`.

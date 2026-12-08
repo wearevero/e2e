@@ -21,3 +21,6 @@ driver/
 ~$*
 Thumbs.db
 desktop.ini
+
+# file sementara (kode keluar)
+.rc

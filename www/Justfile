@@ -16,8 +16,8 @@ dev:
 
 # pasang dependensi (11ty)
 setup:
-    npm install --no-audit --no-fund
+    pnpm install
 
 # hanya build halaman statis ke _site/
 build:
-    npx @11ty/eleventy
+    pnpm exec eleventy

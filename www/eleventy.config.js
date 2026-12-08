@@ -3,7 +3,12 @@ export default function (config) {
   config.addWatchTarget("src/assets/");
 
   return {
-    dir: { input: "src", output: "_site", includes: "_includes", data: "_data" },
+    dir: {
+      input: "src",
+      output: "_site",
+      includes: "_includes",
+      data: "_data",
+    },
     templateFormats: ["liquid"],
     htmlTemplateEngine: "liquid",
   };
