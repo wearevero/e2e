@@ -27,8 +27,9 @@ def log(name: str, msg: str) -> None:
 
 
 def read_raw(path: Path, first_col: int, last_col: int, barcode_col: int,
-             date_col: int) -> tuple[list[list], dt.date]:
-    """Columns first_col..last_col (1-based) of every data row, plus the data date."""
+             date_col: int | None) -> tuple[list[list], dt.date | None]:
+    """Columns first_col..last_col (1-based) of every data row, plus the data date
+    (None when the report has no date column)."""
     if not path.exists():
         raise ProcessError(f"file mentah tidak ditemukan: {path}")
     wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
@@ -39,12 +40,14 @@ def read_raw(path: Path, first_col: int, last_col: int, barcode_col: int,
         if barcode in (None, "") or str(barcode).strip().upper().startswith("BARCODE"):
             continue
         rows.append(r[first_col - 1:last_col])
-        if r[date_col - 1] not in (None, ""):
+        if date_col and r[date_col - 1] not in (None, ""):
             dates.add(parse_date(r[date_col - 1]))
     wb.close()
     if not rows:
         raise ProcessError(f"file mentah kosong: {path}")
     if not dates:
+        if date_col is None:
+            return rows, None
         raise ProcessError(f"kolom tanggal kosong di file mentah: {path}")
     if len(dates) > 1:
         print(f"  PERINGATAN: {len(dates)} tanggal berbeda di {path.name}: "
@@ -75,6 +78,13 @@ def write(ws, row1: int, col1: int, data: list[list]) -> None:
 def clear(ws, row1: int, col1: int, row2: int, col2: int) -> None:
     if row2 >= row1:
         ws.Range(ws.Cells(row1, col1), ws.Cells(row2, col2)).ClearContents()
+
+
+def extend_formulas(ws, last_formula_row: int, col1: int, col2: int, need_last: int) -> None:
+    """Copy the formula row down when the data needs more rows than the template has."""
+    if need_last > last_formula_row:
+        src = ws.Range(ws.Cells(last_formula_row, col1), ws.Cells(last_formula_row, col2))
+        src.Copy(ws.Range(ws.Cells(last_formula_row + 1, col1), ws.Cells(need_last, col2)))
 
 
 def show_all(ws) -> None:

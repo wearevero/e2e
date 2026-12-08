@@ -29,9 +29,9 @@ filling tanggal="":
 loss tanggal="":
     {{wip}} run {{tanggal}} loss
 
-# tarik komponen saja
+# tarik + proses komponen saja (invoice SEG2 & PNR ditanya di terminal)
 komponen tanggal="":
-    {{wip}} tarik {{tanggal}} komponen
+    {{wip}} run {{tanggal}} komponen
 
 # hanya tarik data mentah
 tarik tanggal="" *jenis:

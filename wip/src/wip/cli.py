@@ -9,8 +9,10 @@
 
   tanggal   2026-12-04 | 04-12-2026 | kemarin | hari-ini
             (kosong: run/tarik/siapkan = hari ini, proses/status = folder terbaru)
-  jenis     filling, loss, komponen (kosong = semua; komponen hanya ditarik)
+  jenis     filling, loss, komponen (kosong = semua)
   --file    proses file mentah tertentu (satu jenis)
+  --inv-seg2, --inv-pnr
+            invoice komponen (kosong = ditanya di terminal)
 
 Contoh:  wip run kemarin        wip run 2026-12-04 loss        wip proses filling
 """
@@ -36,13 +38,14 @@ def _title(text: str) -> None:
     print(f"\n{'=' * 8} {text} {'=' * max(4, 50 - len(text))}", flush=True)
 
 
-def _process(day: dt.date | None, names: list[str], raw: Path | None = None) -> list[str]:
+def _process(day: dt.date | None, names: list[str], raw: Path | None = None,
+             options: dict[str, dict] | None = None) -> list[str]:
     failed = []
     for name in [n for n in PROCESSORS if n in names]:
         _title(f"PROSES {name.upper()}")
         start = time.time()
         try:
-            PROCESSORS[name](day, raw)
+            PROCESSORS[name](day, raw, **(options or {}).get(name, {}))
             print(f"-> {name} OK ({time.time() - start:.1f} dtk)", flush=True)
         except ProcessError as e:
             print(f"!! {name} gagal: {e}", flush=True)
@@ -79,7 +82,11 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("perintah", choices=COMMANDS)
     ap.add_argument("args", nargs="*", help="tanggal dan/atau jenis")
     ap.add_argument("--file", type=Path, help="file mentah tertentu (perintah proses, satu jenis)")
+    ap.add_argument("--inv-seg2", help="invoice komponen SEG2 (PART IN > 0 -> INV 3)")
+    ap.add_argument("--inv-pnr", help="invoice komponen PNR (PURE METAL > 0 -> INV 6)")
     args = ap.parse_args(argv)
+    invoices = {k: v for k, v in (("seg2", args.inv_seg2), ("pnr", args.inv_pnr)) if v is not None}
+    args.options = {"komponen": {"invoices": invoices}}
 
     args.day, args.names = None, []
     for item in args.args:
@@ -95,7 +102,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     args.names = args.names or list(REPORT_NAMES)
 
     if args.file and (args.perintah != "proses" or len([n for n in args.names if n in PROCESSORS]) != 1):
-        ap.error("--file hanya untuk 'proses' dengan satu jenis: filling atau loss")
+        ap.error("--file hanya untuk 'proses' dengan satu jenis")
     if args.day is None and not args.file:
         if args.perintah in ("proses", "status"):
             args.day = workspace.latest_day()
@@ -126,10 +133,10 @@ def main(argv: list[str] | None = None) -> None:
     if args.perintah == "tarik":
         _, failed = _scrape(args.day, args.names)
     elif args.perintah == "proses":
-        failed = _process(args.day, args.names, args.file)
+        failed = _process(args.day, args.names, args.file, args.options)
     else:  # run: process only what was scraped successfully
         ok, failed = _scrape(args.day, args.names)
-        failed += _process(args.day, ok)
+        failed += _process(args.day, ok, options=args.options)
 
     if args.day:
         print(f"\nFolder : {workspace.day_dir(args.day)}")
