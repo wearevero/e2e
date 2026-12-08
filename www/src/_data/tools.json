@@ -2,7 +2,6 @@
   "groups": [
     { "id": "wip", "title": "WIP", "code": "WIP", "icon": "factory", "summary": "Tarik laporan dari sistem WIP dan siapkan file TRX." },
     { "id": "image", "title": "Image & file", "code": "IMG", "icon": "image", "summary": "Kompres, ubah ukuran, ganti nama, dan cari file baru." },
-    { "id": "backup", "title": "Backup", "code": "BAK", "icon": "archive", "summary": "Cadangkan folder dan database." },
     { "id": "invoice", "title": "Invoice", "code": "INV", "icon": "receipt", "summary": "Aplikasi konversi invoice bea cukai." }
   ],
   "items": [
@@ -201,27 +200,6 @@
         { "name": "mulai", "label": "Mulai dari nomor", "type": "number", "default": 1, "min": 0 },
         { "name": "timpa", "label": "Timpa nama yang sudah ada", "type": "checkbox" }
       ]
-    },
-    {
-      "id": "backup-assets",
-      "group": "backup",
-      "title": "Backup folder",
-      "summary": "Salin folder ke lokasi backup bertanggal, opsional di-zip, hapus backup lama.",
-      "note": "Pengaturan dibaca dari backup/assets/.env (SOURCE_DIR, BACKUP_ROOT, RETENTION_DAYS, COMPRESS).",
-      "platform": "win32",
-      "cwd": "backup/assets",
-      "run": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "main.ps1"],
-      "fields": []
-    },
-    {
-      "id": "backup-database",
-      "group": "backup",
-      "title": "Backup database",
-      "summary": "Dump MySQL/MariaDB ke file .sql.gz dan hapus backup lama.",
-      "note": "Pengaturan dibaca dari backup/database/.env. Butuh mysqldump; di Windows dijalankan lewat Git Bash.",
-      "cwd": "backup/database",
-      "run": ["{bash}", "main.sh"],
-      "fields": []
     },
     {
       "id": "invoice-int",
