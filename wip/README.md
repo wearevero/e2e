@@ -55,12 +55,12 @@ A failed or empty report does not stop the others; failures are listed at the en
 ```
 data/2026/2026-12/2026-12-04/
 ├── raw/       filling-2026-12-04.xlsx, loss-…, komponen-…    scraped
-├── filling/   data-in-filling-tem.xlsx, trx-in-filling-tem.xls   ← upload
-├── loss/      data-out-loss.xlsx,       trx-out-loss.xls         ← upload
-└── part/      data-in-part.xlsx,        trx-in-part.xls          ← upload
+├── filling/   1. DATA IN FILLING TEM IN NEW.xlsx, 2. TRX IN FILLING TEM IN NEW.xls     ← upload
+├── loss/      3. DATA OUT LOSS ALL SECTION.xlsx,  4. TRX OUT (Template).xls           ← upload
+└── part/      1. DATA IN PART ALL SECTION.xlsx,   2. TRX IN PART All SECTION FIX2.xls ← upload
 ```
 
-Every date folder gets a copy of `templates/`; the originals are never modified. Processing can be re-run at any time — close the Excel files first.
+Every date folder gets a copy of `templates/`; the originals are never modified. Date folders made before the rename (`data-in-filling-tem.xlsx`, `trx-in-part.xls`, …) are renamed to these names the next time they are processed. Processing can be re-run at any time — close the Excel files first.
 
 ### What processing does
 

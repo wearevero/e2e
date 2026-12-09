@@ -85,10 +85,32 @@ def raw_file(report: str, day: dt.date) -> Path:
     return day_dir(day) / "raw" / f"{report}-{day:%Y-%m-%d}.xlsx"
 
 
+# Earlier versions used short file names; date folders made then are renamed on first use.
+RENAMED = {
+    "filling/data-in-filling-tem.xlsx": "filling/1. DATA IN FILLING TEM IN NEW.xlsx",
+    "filling/trx-in-filling-tem.xls": "filling/2. TRX IN FILLING TEM IN NEW.xls",
+    "part/data-in-part.xlsx": "part/1. DATA IN PART ALL SECTION.xlsx",
+    "part/trx-in-part.xls": "part/2. TRX IN PART All SECTION FIX2.xls",
+    "loss/data-out-loss.xlsx": "loss/3. DATA OUT LOSS ALL SECTION.xlsx",
+    "loss/trx-out-loss.xls": "loss/4. TRX OUT (Template).xls",
+}
+
+
+def _rename_old_files(root: Path) -> None:
+    for old, new in RENAMED.items():
+        src, dst = root / old, root / new
+        if src.exists() and not dst.exists():
+            try:
+                src.rename(dst)
+            except OSError as e:  # open in Excel: try again next run
+                print(f"(gagal mengganti nama {src.name} -> {dst.name}: {e})", flush=True)
+
+
 def prepare(day: dt.date) -> Path:
     """Create the day folder and copy templates into it (never overwrites)."""
     root = day_dir(day)
     (root / "raw").mkdir(parents=True, exist_ok=True)
+    _rename_old_files(root)
     for src in TEMPLATE_DIR.rglob("*"):
         if src.is_file() and not src.name.startswith("~$"):
             dst = root / src.relative_to(TEMPLATE_DIR)

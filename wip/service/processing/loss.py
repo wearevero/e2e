@@ -1,9 +1,9 @@
 """Loss (all sections): raw loss report -> TRX OUT (ready to upload).
 
-1. raw columns B..S          -> data-out-loss.xlsx, sheet DATA from B3 (column A = ID 1 formula)
+1. raw columns B..S          -> "3. DATA OUT LOSS ALL SECTION.xlsx", sheet DATA from B3 (column A = ID 1 formula)
 2. unique ID 1 values        -> sheet REMOVE DUPLIKAT and TRANSACTION!A3
 3. date cell B1 of the 4 UPLOAD sheets = YYMMDD
-4. rows with TOTAL != 0 from UPLOAD POWDER / NANCIP / POTONGAN / LOSS -> trx-out-loss.xls:
+4. rows with TOTAL != 0 from UPLOAD POWDER / NANCIP / POTONGAN / LOSS -> "4. TRX OUT (Template).xls":
      Tanggal, Kode Barang, No Dokumen, ExDokBC, QTY 2..KET 6 -> Trx Out Berat Metal..Ket 6
 """
 
@@ -20,8 +20,8 @@ from ..excel import (
 
 NAME = "loss"
 FOLDER = "loss"
-PROCESS_FILE = "data-out-loss.xlsx"
-TRX_FILE = "trx-out-loss.xls"
+PROCESS_FILE = "3. DATA OUT LOSS ALL SECTION.xlsx"
+TRX_FILE = "4. TRX OUT (Template).xls"
 
 # raw file (1-based columns)
 RAW_FIRST_COL, RAW_LAST_COL = 2, 19      # B (NO) .. S (Kirim Ke)

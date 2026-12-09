@@ -1,12 +1,12 @@
 """Komponen (part, all sections): raw komponen report -> TRX IN PART (ready to upload).
 
-1. raw columns A..O (NO..SECTION)  -> data-in-part.xlsx, sheet DATA from B3 (A = ID 1 formula)
+1. raw columns A..O (NO..SECTION)  -> "1. DATA IN PART ALL SECTION.xlsx", sheet DATA from B3 (A = ID 1 formula)
 2. unique ID 1 values               -> REMOVE DUPLIKAT and UPLOAD PART IN!A3; empty rows below removed
 3. UPLOAD PART IN!C1 = YYMMDD (raw data date; the raw file has no date column -> folder/file date)
 4. invoices typed by the user:
      SEC SEG2 and PART IN > 0    -> INV 3
      SEC PNR  and PURE METAL > 0 -> INV 6
-5. trx-in-part.xls, one row per UPLOAD row:
+5. "2. TRX IN PART All SECTION FIX2.xls", one row per UPLOAD row:
      Tanggal, Kode Barang, No Dokumen, ExDokBC, METAL IN..KET 6 -> Trx IN Berat Metal..Ket 6
      Trx IN Diamond..Ket 4 emptied
      negative Trx IN Berat Part / Stone move to Trx Out Berat Part / Stone as a positive value
@@ -28,8 +28,8 @@ from ..excel import (
 
 NAME = "komponen"
 FOLDER = "part"
-PROCESS_FILE = "data-in-part.xlsx"
-TRX_FILE = "trx-in-part.xls"
+PROCESS_FILE = "1. DATA IN PART ALL SECTION.xlsx"
+TRX_FILE = "2. TRX IN PART All SECTION FIX2.xls"
 
 # raw file: no header, no date column
 RAW_FIRST_COL, RAW_LAST_COL, RAW_BARCODE_COL = 1, 15, 3     # A (NO) .. O (SECTION), C

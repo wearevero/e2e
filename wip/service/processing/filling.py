@@ -1,8 +1,8 @@
 """Filling TEM: raw filling report -> TRX IN (ready to upload).
 
-1. raw columns B..S          -> data-in-filling-tem.xlsx, sheet DATA from A3
+1. raw columns B..S          -> "1. DATA IN FILLING TEM IN NEW.xlsx", sheet DATA from A3
 2. Excel recalculates sheet "IN FILLING TEM"
-3. rows whose BARCODE is not 0 -> trx-in-filling-tem.xls:
+3. rows whose BARCODE is not 0 -> "2. TRX IN FILLING TEM IN NEW.xls":
      Tanggal, Kode Barang, No Dokumen WPIT-YYMMDD-SEG2, ExDokBC PFO-YYMMDD-SEG2,
      QTY 2..KET 6 -> Trx IN Berat Metal..Ket 6
 """
@@ -21,8 +21,8 @@ from ..excel import (
 
 NAME = "filling"
 FOLDER = "filling"
-PROCESS_FILE = "data-in-filling-tem.xlsx"
-TRX_FILE = "trx-in-filling-tem.xls"
+PROCESS_FILE = "1. DATA IN FILLING TEM IN NEW.xlsx"
+TRX_FILE = "2. TRX IN FILLING TEM IN NEW.xls"
 
 # raw file (1-based columns)
 RAW_FIRST_COL, RAW_LAST_COL = 2, 19      # B (NO) .. S (Kirim Ke)
