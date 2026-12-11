@@ -972,6 +972,27 @@ function setupTheme() {
   });
 }
 
+// Mobile: the sidebar (search + tool list) becomes a drawer under the top row.
+function setupMenu() {
+  const btn = $("[data-menu-toggle]");
+  if (!btn) return;
+  const mobile = matchMedia("(max-width: 820px)");
+  const set = (open) => {
+    document.body.classList.toggle("menu-open", open);
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  btn.addEventListener("click", () => {
+    const open = !document.body.classList.contains("menu-open");
+    set(open);
+    if (open) $("[data-search-input]")?.focus({ preventScroll: true });
+  });
+  $("[data-side]")?.addEventListener("click", (e) => { if (e.target.closest("a")) set(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.body.classList.contains("menu-open")) { set(false); btn.focus(); }
+  });
+  mobile.addEventListener("change", () => set(false));
+}
+
 function setupSearch() {
   const input = $("[data-search-input]");
   if (!input) return;
@@ -1096,9 +1117,15 @@ const DatePicker = {
     pop.classList.remove("up");
     trigger.setAttribute("aria-expanded", "true");
     this.render();
-    // flip upward when there is no room below
+    // flip upward when there is no room below but there is above (below the sticky top row on mobile);
+    // otherwise open downward and scroll it into view
     const r = pop.getBoundingClientRect();
-    if (r.bottom > window.innerHeight - 8 && r.height + 8 < trigger.getBoundingClientRect().top) pop.classList.add("up");
+    const rail = $(".rail");
+    const top = rail && getComputedStyle(rail).flexDirection === "row" ? rail.offsetHeight : 0;
+    if (r.bottom > window.innerHeight - 8) {
+      if (r.height + 8 < trigger.getBoundingClientRect().top - top) pop.classList.add("up");
+      else pop.scrollIntoView({ block: "nearest" });
+    }
     $(".dp-day.focus", pop)?.focus();
   },
 
@@ -1269,6 +1296,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTheme();
   if (document.body.dataset.page === "login") return setupLogin();
   setupLogout();
+  setupMenu();
   setupSearch();
   setupScramble();
   Notify.init();
