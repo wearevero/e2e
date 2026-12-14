@@ -11,10 +11,7 @@
   <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
   <meta name="theme-color" content="{{ site.primary }}">
   <script>document.documentElement.dataset.theme = localStorage.getItem("e2e:theme") || "dark";</script>
-  {%- capture favicon -%}
-  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='{{ site.primary }}'/><path d='M3 7h7.2L7.6 4.4 9 3l5 5-5 5-1.4-1.4L10.2 9H3z' fill='#fff'/></svg>
-  {%- endcapture %}
-  <link rel="icon" href="data:image/svg+xml,{{ favicon | strip | url_encode }}" data-favicon>
+  {% render "favicon.liquid" %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="{{ site.fonts }}">
