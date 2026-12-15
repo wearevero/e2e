@@ -6,6 +6,7 @@
 #   just run kemarin            tarik semua + proses -> file TRX siap upload
 #   just loss 2026-12-04        tarik + proses loss saja
 #   just proses 2026-12-04      proses ulang tanpa tarik
+#   just lanjut kemarin         ulangi run yang gagal, data mentah yang ada tidak ditarik lagi
 #
 # Hasil: data/<YYYY>/<YYYY-MM>/<YYYY-MM-DD>/
 
@@ -20,6 +21,10 @@ default:
 # tarik semua + proses jadi file TRX
 run tanggal="" *jenis:
     {{wip}} run {{tanggal}} {{jenis}}
+
+# ulangi run: pakai data mentah yang sudah ada, hanya tarik yang belum ada
+lanjut tanggal="" *jenis:
+    {{wip}} run {{tanggal}} {{jenis}} --lanjut
 
 # tarik + proses filling saja
 filling tanggal="":
