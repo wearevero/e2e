@@ -18,6 +18,44 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
+
+// ---------------------------------------------------------------------------
+// Terminal output: one line per event, time · symbol · what · detail
+//   07.33.36  ▶  #1 Tarik + proses
+//                run 2026-12-14 filling loss komponen
+//   07.34.08  ✓  #1 Tarik + proses        selesai · 32.2 dtk
+// ---------------------------------------------------------------------------
+
+const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
+const paint = (code) => (s) => (COLOR ? `\x1b[${code}m${s}\x1b[0m` : String(s));
+const c = {
+  dim: paint("2"), bold: paint("1"), blue: paint("38;2;94;124;255"),
+  green: paint("32"), red: paint("31"), yellow: paint("33"), cyan: paint("36"),
+};
+const INDENT = " ".repeat(15);
+
+function fit(text, room) {
+  const max = Math.max(20, (process.stdout.columns || 120) - room);
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function seconds(ms) {
+  const s = ms / 1000;
+  return s < 60 ? `${s.toFixed(1)} dtk` : `${Math.floor(s / 60)} mnt ${Math.round(s % 60)} dtk`;
+}
+
+/** say("ok", "#1 Tarik + proses", "selesai · 32.2 dtk", ["more detail"]) */
+function say(kind, what, detail = "", extra = []) {
+  const [sym, tone] = {
+    start: ["▶", c.blue], ok: ["✓", c.green], fail: ["✗", c.red], stop: ["■", c.yellow],
+    info: ["●", c.cyan], warn: ["!", c.yellow], error: ["✗", c.red], reload: ["↻", c.cyan],
+  }[kind] || ["·", c.dim];
+  const time = new Date().toLocaleTimeString("id-ID", { hour12: false });
+  const head = detail ? `${what.padEnd(26)} ${tone(detail)}` : what;
+  const lines = [`${c.dim(time)}  ${tone(sym)}  ${kind === "start" ? c.bold(head) : head}`];
+  for (const line of extra) if (line) lines.push(`${INDENT}${c.dim(fit(line, INDENT.length))}`);
+  (kind === "error" ? console.error : console.log)(lines.join("\n"));
+}
 const SITE = path.join(HERE, "_site");
 const TOOLS_FILE = path.join(HERE, "src", "_data", "tools.json");
 
@@ -35,11 +73,11 @@ if (process.argv.includes("--dev") && !process.env.E2E_DEV_CHILD) {
     child.on("exit", (code) => {
       child = null;
       if (restarting) { restarting = false; start(); }
-      else if (code) console.log("server berhenti karena error — simpan server.js/.env untuk mencoba lagi");
+      else if (code) say("error", "server berhenti karena error", "", ["simpan server.js / .env untuk mencoba lagi"]);
     });
   };
   const restart = () => {
-    console.log("\nserver.js / .env berubah -> server dimulai ulang");
+    say("reload", "server dimulai ulang", "server.js / .env berubah");
     if (!child) return start();
     restarting = true;
     child.send("shutdown");
@@ -268,12 +306,31 @@ function finish(job, code) {
   job.code = code;
   job.ended = Date.now();
   job.status = job.stopped ? "stopped" : code === 0 ? "ok" : "fail";
-  console.log(
-    `[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: ${job.status} (kode ${code}, ${((job.ended - job.started) / 1000).toFixed(1)} dtk)`,
-  );
+  const took = seconds(job.ended - job.started);
+  const name = `#${job.id} ${job.title}`;
+  if (job.status === "ok") say("ok", name, `selesai · ${took}`);
+  else if (job.status === "stopped") say("stop", name, `dihentikan · ${took}`);
+  else say("fail", name, `gagal (kode ${code}) · ${took}`, [failReason(job)]);
   emit(job, { type: "end", job: summary(job) });
   for (const res of job.listeners) res.end();
   job.listeners.clear();
+}
+
+/** Arguments without the interpreter (and "-m module"): what was asked, not how it runs. */
+function shortCommand(args) {
+  let rest = args.slice(1);
+  if (rest[0] === "-m") rest = rest.slice(2);
+  return rest.length ? rest.map(quoteArg).join(" ") : displayCommand(args);
+}
+
+/** The line that best says why a job failed (last "Gagal"/"!!"/exception line, else last stderr). */
+function failReason(job) {
+  const text = (l) => l.s.trim();
+  const lines = job.lines.filter((l) => text(l) && l.k !== "cmd");
+  const hit = [...lines].reverse().find((l) => /^(gagal|!!|error|\w*(error|exception)\b)/i.test(text(l)))
+    || [...lines].reverse().find((l) => l.k === "err")
+    || lines.at(-1);
+  return hit ? text(hit) : "";
 }
 
 function pipeLines(job, stream, kind) {
@@ -319,9 +376,7 @@ function startJob(tool, values) {
     proc: null,
   };
   jobs.set(job.id, job);
-  console.log(
-    `[${new Date().toLocaleTimeString("id-ID")}] #${job.id} ${job.title}: mulai  ${job.command}`,
-  );
+  say("start", `#${job.id} ${job.title}`, "", [shortCommand(args)]);
   pruneJobs();
   pushLine(job, "cmd", `$ ${job.command}`);
 
@@ -718,14 +773,41 @@ const server = http.createServer(async (req, res) => {
     serveStatic(req, res, url.pathname);
   } catch (e) {
     if (e.status !== 400 && e.status !== 413)
-      console.error(
-        `[${new Date().toISOString()}] ${req.method} ${url.pathname}:`,
-        e,
-      );
+      say("error", `${req.method} ${url.pathname}`, e.message || String(e),
+        String(e.stack || "").split("\n").slice(1, 4).map((l) => l.trim()));
     if (!res.headersSent)
       send(res, e.status || 500, { error: e.message || "kesalahan server" });
   }
 });
+
+/** 11ty's console output in the same one-line style: build summaries, changed files, problems. */
+function eleventyLog() {
+  let built = 0, changed = [];
+  const clean = (args) => args.join(" ").replace(ANSI, "").split("\n")
+    .map((l) => l.replace(/^\[11ty\]\s?/, "")).filter((l) => l.trim());
+  const handle = (level) => (...args) => {
+    const lines = clean(args);
+    const first = lines[0] || "";
+    const wrote = first.match(/Wrote (\d+) files?.* in ([\d.]+) seconds/);
+    if (wrote) {
+      const detail = `${wrote[1]} file · ${Number(wrote[2]).toFixed(1)} dtk`;
+      if (!built) say("info", "halaman siap", detail);
+      else if (Date.now() - built > 3000 || changed.length) // 11ty may build twice at start
+        say("reload", "halaman dibangun ulang", detail, changed.length ? [changed.join(", ")] : []);
+      built = Date.now();
+      changed = [];
+    } else if (/^Watching/.test(first)) {
+      // nothing to say
+    } else if (/^File (changed|added|deleted)/i.test(first)) {
+      changed.push(...first.replace(/^File \w+:\s*/i, "").split(/,\s*/).map((f) => f.replace(/^\.\//, "")));
+    } else if (level === "error" || level === "warn") {
+      say(level === "error" ? "error" : "warn", "11ty", first, lines.slice(1, 6));
+    } else if (first) {
+      say("info", "11ty", first);
+    }
+  };
+  return { log: handle("log"), info: handle("info"), warn: handle("warn"), error: handle("error") };
+}
 
 async function build() {
   process.chdir(HERE);
@@ -735,6 +817,7 @@ async function build() {
     quietMode: true,
     configPath: "eleventy.config.js",
   });
+  eleventy.logger.overrideLogger(eleventyLog());
   await eleventy.init();
   if (DEV)
     await eleventy.watch(); // builds once, then again on every change
@@ -743,15 +826,13 @@ async function build() {
 
 await build();
 server.listen(PORT, HOST, () => {
-  console.log(
-    `e2e web  ->  http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}${DEV ? "   (dev: rebuild otomatis)" : ""}`,
-  );
-  console.log(
-    AUTH_ON
-      ? `login     ->  aktif (pengguna: ${AUTH_USER})`
-      : "login     ->  MATI: isi E2E_PASSWORD di www/.env untuk mengunci UI",
-  );
-  console.log("Ctrl+C untuk berhenti");
+  const url = `http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`;
+  say("ok", `e2e web ${c.bold(c.blue(url))}`, "", [
+    DEV ? "dev · halaman & server dimuat ulang otomatis" : "",
+    AUTH_ON ? `login aktif · pengguna ${AUTH_USER}` : "",
+    "Ctrl+C untuk berhenti",
+  ]);
+  if (!AUTH_ON) say("warn", "login MATI", "isi E2E_PASSWORD di www/.env untuk mengunci UI");
 });
 
 function shutdown() {
