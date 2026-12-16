@@ -4,28 +4,21 @@ title: Beranda
 rail: home
 crumbs: ["Beranda"]
 ---
-{%- assign total = tools.items.size -%}
-{%- assign apps = tools.items | where: "longRunning", true -%}
-{%- assign local = 0 -%}
-{%- for t in tools.items %}{% unless t.platform and t.platform != env.platform %}{% assign local = local | plus: 1 %}{% endunless %}{% endfor -%}
-{%- capture m1 %}Alat::{{ total }}{% endcapture -%}
-{%- capture m2 %}Grup::{{ tools.groups.size }}{% endcapture -%}
-{%- capture m3 %}Siap jalan::{{ local }}/{{ total }}{% endcapture -%}
-{%- capture m4 %}Aplikasi::{{ apps.size }}{% endcapture -%}
-{%- assign meta = m1 | append: "|" | append: m2 | append: "|" | append: m3 | append: "|" | append: m4 | split: "|" -%}
-{% render "page-head.liquid", badge: site.home.badge, title: site.home.title, lead: site.home.lead, meta: meta %}
+{% render "page-head.liquid", title: site.home.title, lead: site.home.lead %}
 
+<div class="groups">
 {%- for group in tools.groups %}
 {%- assign items = tools.items | where: "group", group.id %}
 <section class="group" id="{{ group.id }}" data-group>
-  {% render "section-head.liquid", title: group.title, icon: group.icon, count: items.size, sub: group.summary %}
-  <div class="grid">
+  <h2 class="group-head">{% render "icon.liquid", name: group.icon %}<span>{{ group.title }}</span><span class="count-chip">{{ items.size }}</span></h2>
+  <div class="tiles">
     {%- for t in items %}
-      {% render "tile.liquid", t: t, group: group, env: env, site: site %}
+      {% render "tile.liquid", t: t, env: env, site: site %}
     {%- endfor %}
   </div>
 </section>
 {%- endfor %}
+</div>
 
 <div class="search-empty" data-search-empty-main hidden>
   {% render "empty-state.liquid", icon: "search", title: "Tidak ada alat yang cocok", text: "Coba kata lain, atau tekan Esc untuk menghapus pencarian." %}

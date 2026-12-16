@@ -6,7 +6,7 @@
   "home": {
     "badge": "Hub",
     "title": "Otomasi, tanpa mengetik perintah.",
-    "lead": "Pilih alat, isi formulirnya, tekan Jalankan. Output muncul langsung di layar. Semua alat tetap bisa dijalankan dari terminal seperti biasa."
+    "lead": "Pilih alat, isi formulirnya, tekan Jalankan."
   },
   "platforms": { "win32": "Windows", "darwin": "macOS", "linux": "Linux" },
   "fieldTypes": {

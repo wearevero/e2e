@@ -1,6 +1,6 @@
 {%- comment -%} Page header: badge, title, lead and optional meta chips (array of "label:value" strings). {%- endcomment -%}
 <header class="page-head">
-  {% render "badge.liquid", text: badge %}
+  {%- if badge %}{% render "badge.liquid", text: badge %}{% endif %}
   <h1>{{ title }}</h1>
   {%- if lead %}
   <p class="lead">{{ lead }}</p>
