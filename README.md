@@ -14,3 +14,7 @@ Automation tools for repetitive daily work. Each tool lives in its own directory
 - One tool per directory. Setup and usage go in that directory's README.
 - Secrets go in `.env` (gitignored). Commit only `.env.example`.
 - Do not commit generated output, logs, or downloaded binaries.
+
+## License
+
+Proprietary, all rights reserved. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

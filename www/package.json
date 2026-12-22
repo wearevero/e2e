@@ -1,6 +1,7 @@
 {
   "name": "e2e-www",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Web UI to run the e2e automation scripts",
   "scripts": {
