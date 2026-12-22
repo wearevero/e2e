@@ -510,8 +510,9 @@ function allowed(req) {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
   if (!local && !ALLOW_HOSTS.includes(host)) return false;
   if (req.method !== "GET") {
+    // "Origin: null" (sandboxed pages) and junk are not URLs: refuse, never throw
     const origin = req.headers.origin;
-    if (origin && new URL(origin).host.toLowerCase() !== host) return false;
+    if (origin && (!URL.canParse(origin) || new URL(origin).host.toLowerCase() !== host)) return false;
     if (!(req.headers["content-type"] || "").startsWith("application/json"))
       return false;
   }
@@ -621,11 +622,9 @@ function readJson(req) {
     });
     req.on("end", () => {
       try {
-        resolve(
-          chunks.length
-            ? JSON.parse(Buffer.concat(chunks).toString("utf8"))
-            : {},
-        );
+        const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {};
+        if (!body || typeof body !== "object") throw new Error("not an object");
+        resolve(body);
       } catch {
         reject(Object.assign(new Error("JSON tidak valid"), { status: 400 }));
       }
@@ -748,7 +747,16 @@ async function api(req, res, url) {
   send(res, 404, { error: "tidak ada" });
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  // last line of defence: one bad request must never take the server (and running jobs) down
+  handle(req, res).catch((e) => {
+    say("error", `${req.method} ${req.url}`, e.message || String(e));
+    if (!res.headersSent) send(res, 500, { error: "kesalahan server" });
+    else res.end();
+  });
+});
+
+async function handle(req, res) {
   if (!allowed(req)) return send(res, 403, { error: "ditolak" });
   let url;
   try {
@@ -778,7 +786,7 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent)
       send(res, e.status || 500, { error: e.message || "kesalahan server" });
   }
-});
+}
 
 /** 11ty's console output in the same one-line style: build summaries, changed files, problems. */
 function eleventyLog() {
