@@ -48,7 +48,8 @@ A failed or empty report does not stop the others; failures are listed at the en
 - **Pipelined processing** (`run`): each report is processed in its own Excel as soon as its raw file is saved, while the next report is still being scraped. Komponen waits until scraping is done when it has to ask for invoices in the terminal.
 - **Open files do not fail the run.** Before starting, `run`/`tarik`/`proses` check every file they will write; if one is open in Excel it says which and waits until you close it (max `WIP_LOCK_WAIT` seconds, default 300), then continues from that step. A busy Excel (COM "call rejected") is retried twice.
 - **Redo only what failed.** At the end a failed run prints the exact command, e.g. `wip proses 2026-12-07 komponen` or `wip run 2026-12-07 loss --lanjut`. `--lanjut` keeps raw files that already exist and only scrapes the missing ones (web: tick *Lanjutkan*).
-- Chrome crashes are recovered by reopening the browser (max 2× per run); a half-read report is never saved.
+- Chrome crashes are recovered by reopening the browser (max 2× per report).
+- **All or nothing:** sections that fail are read once more; if any still fails, the report is not saved or processed and the run ends as failed, naming the sections. A refused login stops the run right away.
 
 ## Output
 

@@ -19,6 +19,7 @@ from . import ui
 
 TABLE_SELECTORS = ["td.judul > table > tbody", "table > tbody", ".judul table tbody", "table tbody"]
 PAGE_WAIT = 3          # seconds after a page load before reading it
+LOGIN_WAIT = 20        # seconds for the login form to go away after submitting it
 MAX_RESTARTS = 2       # per report
 
 # One round trip instead of one per cell: find the table, drop the header and footer rows,
@@ -50,6 +51,22 @@ class DriverLost(Exception):
     """Chrome or chromedriver stopped responding."""
 
 
+class LoginFailed(Exception):
+    """The system still shows the login form after logging in."""
+
+
+class LoggedOut(Exception):
+    """A report page came back as the login form."""
+
+
+class Incomplete(Exception):
+    """Some sections of a report could not be read, so the report must not be used."""
+
+    def __init__(self, sections: list[str], total: int):
+        self.sections, self.total = sections, total
+        super().__init__(f"{len(sections)} dari {total} bagian gagal: {', '.join(sections)}")
+
+
 def is_dead(error: BaseException) -> bool:
     """True when the error means the browser session is gone (not just a bad page)."""
     if isinstance(error, (InvalidSessionIdException, NoSuchWindowException, ConnectionError)):
@@ -78,6 +95,12 @@ def login(driver, url: str, email: str, password: str) -> None:
             driver.find_element(By.NAME, "password").send_keys(password)
             driver.find_element(By.TAG_NAME, "form").submit()
             time.sleep(2)
+            deadline = time.monotonic() + LOGIN_WAIT
+            while driver.find_elements(By.NAME, "password"):
+                if time.monotonic() > deadline:
+                    raise LoginFailed("form login masih tampil: cek EMAIL / PASSWORD di wip/.env, "
+                                      "atau sistem sedang lambat")
+                time.sleep(0.5)
         ui.ok(f"Login sebagai [bold white]{email}[/bold white]",
               ui.format_duration(time.monotonic() - started))
     except Exception as e:
@@ -123,30 +146,37 @@ class Session:
 # Classic mode: open the page in the tab and read the rendered table
 # ---------------------------------------------------------------------------
 
+NO_TABLE = object()    # the page loaded fine but has no table
+
 PAGE_STATE_JS = r"""
 const selectors = arguments[0];
 const ready = document.readyState === 'complete';
 const table = selectors.some((s) => document.querySelector(s));
 const error = document.documentElement.outerHTML.toLowerCase().includes('error') || document.title.includes('404');
-return [ready, table, error];
+const login = !!document.querySelector('input[name=password]');
+return [ready, table, error, login];
 """
 
 
-def _read_section(driver, url: str) -> list[list[str]] | None:
-    """Rows of one section; None when the page shows an error. Raises when the driver is gone.
+def _read_section(driver, url: str):
+    """Rows of one section; None when the page shows an error, NO_TABLE when it has no table.
+    Raises LoggedOut on the login form, and the Selenium error when the driver is gone.
 
     Waits until the table is there (at most PAGE_WAIT seconds) instead of always sleeping.
     """
     driver.get(url)
     deadline = time.monotonic() + PAGE_WAIT
     while True:
-        ready, table, error = driver.execute_script(PAGE_STATE_JS, TABLE_SELECTORS)
+        ready, table, error, login = driver.execute_script(PAGE_STATE_JS, TABLE_SELECTORS)
+        if login:
+            raise LoggedOut(url)
         if (ready and table) or time.monotonic() > deadline:
             break
         time.sleep(0.2)
     if error:
         return None
-    return driver.execute_script(READ_TABLE_JS, TABLE_SELECTORS) or []
+    rows = driver.execute_script(READ_TABLE_JS, TABLE_SELECTORS)
+    return NO_TABLE if rows is None else rows
 
 
 # ---------------------------------------------------------------------------
@@ -204,20 +234,23 @@ def _same_rows(a: list[list[str]], b: list[list[str]]) -> bool:
 
 def collect(session: Session, urls: dict[str, str], label: str,
             make_row: Callable[[str, list[str]], list[str]], fast: bool = True) -> list[list[str]]:
-    """Read every section of a report and collect its rows.
+    """Read every section of a report and collect its rows, in section order.
 
     fast=True fetches FAST_PARALLEL sections at once. The first section with data is also read
     the classic way; if the two differ, the rest of the report uses classic mode. Sections the
-    fast path cannot read (no table, network error, logged out) fall back to classic too.
-    Raises DriverLost when Chrome keeps dying after MAX_RESTARTS reopenings.
+    fast path cannot read (no table, network error) fall back to classic too.
+
+    All or nothing: sections that fail are read once more at the end, and if any still fails
+    Incomplete is raised, so a report with missing sections is never saved as if it were whole.
+    Raises DriverLost when Chrome keeps dying, LoginFailed when the system refuses the login.
     """
-    all_rows: list[list[str]] = []
     items = list(urls.items())
     total = len(items)
     started = time.monotonic()
-    counts = {"done": 0, "empty": 0, "failed": 0}
+    outcome: dict[int, list | None] = {}    # position -> rows ([] = really empty, None = failed)
+    no_table: list[str] = []
     restarts_left = [MAX_RESTARTS]
-    verified = False
+    verified = relogged = False
 
     def guarded(what: str, fn):
         """Run fn(); when Chrome died, reopen it (budget per report) and run fn() again."""
@@ -234,33 +267,54 @@ def collect(session: Session, urls: dict[str, str], label: str,
                               icon="↻", color="yellow")
                 try:
                     session.restart()
+                except LoginFailed:
+                    raise
                 except Exception as e2:
                     raise DriverLost(f"gagal membuka ulang Chrome: {ui.first_line(e2, 80)}") from e2
 
+    def login_again() -> None:
+        ui.block_note("sesi login habis · login ulang", icon="↻", color="yellow")
+        guarded("login", session.restart)
+
     def classic(i: int, section: str, url: str):
-        try:
+        """Rows, None (error page), or the exception that stopped this section."""
+        def read():
             with ui.Activity(f"[cyan]memuat[/cyan] {section} [dim]· {i}/{total}[/dim]"):
                 return guarded(section, lambda: _read_section(session.driver, url))
+        try:
+            try:
+                rows = read()
+            except LoggedOut:
+                login_again()
+                try:
+                    rows = read()
+                except LoggedOut:
+                    raise LoginFailed("halaman login muncul lagi setelah login ulang") from None
         except DriverLost:
             ui.item_fail(i, total, section, "Chrome terputus")
             raise
+        except LoginFailed:
+            raise
         except Exception as e:
             return e
+        if rows is NO_TABLE:
+            no_table.append(section)
+            return []
+        return rows
 
     def report(i: int, section: str, rows) -> None:
         if isinstance(rows, Exception):
             ui.item_fail(i, total, section, f"gagal dimuat · {rows}")
-            counts["failed"] += 1
+            outcome[i] = None
         elif rows is None:
             ui.item_warn(i, total, section, "halaman error")
-            counts["failed"] += 1
+            outcome[i] = None
         elif rows:
-            all_rows.extend(make_row(section, row) for row in rows)
             ui.item_ok(i, total, section, len(rows))
-            counts["done"] += 1
+            outcome[i] = rows
         else:
             ui.item_empty(i, total, section)
-            counts["empty"] += 1
+            outcome[i] = []
 
     ui.block_header(label, f"{total} bagian" + (" · cepat" if fast else ""))
     pos = 0
@@ -276,7 +330,9 @@ def collect(session: Session, urls: dict[str, str], label: str,
         try:
             with ui.Activity(f"[cyan]menarik paralel[/cyan] {names} [dim]· {pos + 1}-{pos + len(batch)}/{total}[/dim]"):
                 results = guarded(names, lambda: _fetch_batch(session.driver, [u for _, u in batch]))
-        except DriverLost:
+            if len(results) != len(batch):
+                raise RuntimeError(f"{len(results)} hasil untuk {len(batch)} bagian")
+        except (DriverLost, LoginFailed):
             raise
         except Exception as e:                       # the browser refused the script: go classic
             ui.block_note(f"mode cepat tidak jalan ({ui.first_line(e, 50)}) · pakai mode klasik",
@@ -284,16 +340,21 @@ def collect(session: Session, urls: dict[str, str], label: str,
             fast = False
             continue
 
+        if any(res.get("login") for res in results):  # logged out: log in once, fetch this batch again
+            if relogged:
+                raise LoginFailed("halaman login muncul lagi setelah login ulang")
+            relogged = True
+            login_again()
+            continue
+        relogged = False
+
         for k, ((section, url), res) in enumerate(zip(batch, results)):
             i = pos + k + 1
             if res.get("error"):
                 report(i, section, None)
                 continue
             rows = res.get("rows")
-            if rows is None:                          # no table / network error / logged out
-                if res.get("login"):
-                    ui.block_note("sesi login habis · login ulang", icon="↻", color="yellow")
-                    guarded("login", session.restart)
+            if rows is None:                          # no table / network error
                 report(i, section, classic(i, section, url))
                 continue
             if rows and not verified:
@@ -312,6 +373,20 @@ def collect(session: Session, urls: dict[str, str], label: str,
             report(i, section, rows)
         pos += len(batch)
 
-    ui.block_footer(done=counts["done"] + counts["empty"], total=total, rows=len(all_rows),
-                    empty=counts["empty"], failed=counts["failed"], duration=time.monotonic() - started)
+    again = [i for i in sorted(outcome) if outcome[i] is None]
+    if again:
+        ui.block_note(f"{len(again)} bagian gagal · dicoba sekali lagi", icon="↻", color="yellow")
+        for i in again:
+            section, url = items[i - 1]
+            report(i, section, classic(i, section, url))
+
+    failed = [items[i - 1][0] for i in sorted(outcome) if outcome[i] is None]
+    empty = sum(1 for rows in outcome.values() if rows == [])
+    all_rows = [make_row(items[i - 1][0], row) for i in sorted(outcome) for row in outcome[i] or []]
+    if no_table:
+        ui.block_note(f"tanpa tabel, dianggap kosong: {', '.join(no_table)}", icon="!", color="yellow")
+    ui.block_footer(done=total - len(failed), total=total, rows=len(all_rows),
+                    empty=empty, failed=len(failed), duration=time.monotonic() - started)
+    if failed:
+        raise Incomplete(failed, total)
     return all_rows

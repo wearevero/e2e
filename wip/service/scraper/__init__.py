@@ -22,7 +22,7 @@ def scrape(day: dt.date, names: list[str], *, fast: bool = True, reuse: bool = F
     on_saved  called with (report name, file) as soon as a report is saved, so processing
               can start while the next report is still being scraped
 
-    Returns report name -> saved file, or None when it failed / had no data.
+    Returns report name -> saved file, or None when it failed, was incomplete or had no data.
     """
     started = time.monotonic()
     reports = [REPORTS[n] for n in names]
@@ -76,6 +76,9 @@ def scrape(day: dt.date, names: list[str], *, fast: bool = True, reuse: bool = F
                 # a half-read report is not saved: a partial file would be processed as complete
                 ui.fail(f"{report.label} dibatalkan", str(e))
                 continue
+            except browser.Incomplete as e:
+                ui.fail(f"{report.label} tidak lengkap, tidak disimpan · bagian gagal: {', '.join(e.sections)}")
+                continue
             if not rows:
                 ui.no_data()
                 continue
@@ -89,6 +92,9 @@ def scrape(day: dt.date, names: list[str], *, fast: bool = True, reuse: bool = F
             result[report.name] = path
             if on_saved:
                 on_saved(report.name, path)
+    except browser.LoginFailed as e:
+        # nothing can be read without a login: stop instead of reporting "no data" per report
+        ui.fail(f"Login ditolak, tarik data dihentikan · {e}")
     except Exception as e:
         ui.crashed(e)
     finally:
