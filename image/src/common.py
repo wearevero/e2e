@@ -16,6 +16,15 @@ def list_images(folder: Path) -> list[Path]:
     )
 
 
+def check_folders(src: Path, dest: Path) -> str | None:
+    """Pesan kesalahan kalau folder tidak bisa dipakai, None kalau aman."""
+    if not src.is_dir():
+        return f"folder sumber tidak ada: {src}"
+    if src.resolve() == dest.resolve():
+        return "folder hasil sama dengan folder sumber: file asli akan tertimpa. Pilih folder lain."
+    return None
+
+
 def human_size(n: float) -> str:
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024:

@@ -3,23 +3,47 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from pathlib import Path
 
 from .common import human_size, list_images, require_pillow
 from .prompt import ask_folder, ask_int
 
 
+def plan(images: list[Path], dest: Path) -> list[tuple[Path, Path]]:
+    """Pasangan (asal, hasil). a.jpg dan a.png sama-sama jadi a.webp, jadi nama yang kembar
+    memakai ekstensi asalnya: a_jpg.webp dan a_png.webp."""
+    count = Counter(p.stem.lower() for p in images)
+    used: set[str] = set()
+    pairs = []
+    for path in images:
+        stem = path.stem if count[path.stem.lower()] == 1 else f"{path.stem}_{path.suffix.lstrip('.').lower()}"
+        name, n = f"{stem}.webp", 2
+        while name.lower() in used:
+            name, n = f"{stem}_{n}.webp", n + 1
+        used.add(name.lower())
+        pairs.append((path, dest / name))
+    return pairs
+
+
 def compress(src: Path, dest: Path, quality: int = 80) -> int:
+    if not src.is_dir():
+        print(f"Gagal: folder sumber tidak ada: {src}")
+        return 1
     Image, ImageOps = require_pillow()
     images = list_images(src)
     if not images:
         print(f"tidak ada gambar di {src}")
         return 0
+    pairs = plan(images, dest)
+    originals = {p.resolve() for p in images}
+    if clash := [t.name for _, t in pairs if t.resolve() in originals]:
+        print(f"Gagal: {len(clash)} file asli akan tertimpa, mis. {clash[0]}. Pilih folder hasil lain.")
+        return 1
     dest.mkdir(parents=True, exist_ok=True)
 
     before = after = failed = 0
-    for path in images:
-        target = dest / f"{path.stem}.webp"
+    for path, target in pairs:
         try:
             with Image.open(path) as img:
                 img = ImageOps.exif_transpose(img)  # ikuti rotasi dari kamera
@@ -33,7 +57,8 @@ def compress(src: Path, dest: Path, quality: int = 80) -> int:
         size_in, size_out = path.stat().st_size, target.stat().st_size
         before += size_in
         after += size_out
-        print(f"  {path.name:<40} {human_size(size_in):>9} -> {human_size(size_out):>9}")
+        print(f"  {path.name:<40} {human_size(size_in):>9} -> {human_size(size_out):>9}"
+              + (f"  ({target.name})" if target.stem != path.stem else ""))
 
     done = len(images) - failed
     saved = before - after

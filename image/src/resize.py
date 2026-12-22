@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .common import list_images, require_pillow
+from .common import check_folders, list_images, require_pillow
 from .prompt import ask_choice, ask_float, ask_folder, ask_int
 
 
@@ -22,6 +22,9 @@ def target_size(w: int, h: int, width: int | None, height: int | None, scale: fl
 
 def resize(src: Path, dest: Path, width: int | None = None, height: int | None = None,
            scale: float | None = None) -> int:
+    if problem := check_folders(src, dest):
+        print(f"Gagal: {problem}")
+        return 1
     Image, ImageOps = require_pillow()
     images = list_images(src)
     if not images:
